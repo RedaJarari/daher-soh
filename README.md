@@ -1,0 +1,38 @@
+# daher-soh
+
+Forecasting the future State of Health (SoH) of lithium-ion cells at several horizons.
+Daher Data Challenge, 4–6 Dec 2026.
+
+## Setup
+
+1. Clone the repo and copy the organizers' `train.parquet` to the repo root (it is not committed).
+2. Install the dependencies (Python ≥ 3.11 is needed for `evaluate_submissions.py`):
+   ```bash
+   python3.11 -m venv .venv && source .venv/bin/activate
+   pip install -r requirements.txt
+   ```
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `evaluate_*.py`, `train_*.py`, `schema.json`, `submissions/`, `DOCUMENTATION_ETUDIANTS_v2.md` | Starter kit, **never modified** |
+| `src/` | All our code: features, evaluation, models, scripts |
+| `docs/` | Challenge documents and our notes |
+| `splits.json` | Frozen validation splits + `train.parquet` fingerprint |
+
+## Validation
+
+| Paradigm | Role |
+|---|---|
+| `cv` | 5 folds grouped by test condition (or by cell): **ranks** models |
+| `lodo` | Leave one domain out: can **veto** a model that fails on a new cell type |
+| `sealed` | ~15% of cells, official script, opened **only before each submission** |
+
+`splits.json` is frozen: everyone uses the same splits.
+
+## Submission
+
+The repo root is the submission: `submission.py` (imports our code from `src/`) + `requirements.txt`,
+the only dependency file. Keep it lean: wheels must exist for Python 3.14.
+At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.

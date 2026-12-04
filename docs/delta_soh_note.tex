@@ -1,0 +1,83 @@
+\documentclass[10pt,a4paper]{article}\linespread{0.97}
+\usepackage[margin=1.3cm,top=1.0cm,bottom=0.9cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,enumitem,xcolor,titlesec}
+\usepackage[hidelinks]{hyperref}
+\titleformat{\section}{\large\bfseries\color{blue!50!black}}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{0.7em}{0.25em}
+\setlist{nosep,leftmargin=1.3em}
+\setlength{\parindent}{0pt}\setlength{\parskip}{0.25em}
+\newcommand{\caveat}[1]{\par\smallskip\noindent\colorbox{orange!12}{\parbox{\dimexpr\linewidth-2\fboxsep}{#1}}\par}
+
+\begin{document}
+{\Large\bfseries Forecasting SoH: problem formulation}\\[0.2em]
+{\small Data Challenge 2026 Daher --- working note, 4 Dec 2026}
+
+\section{Inputs and outputs}
+For one cell, row $k$ carries the 27 features $x_k$ and cumulative usage $e_k$ (EFC). At origin $o$ the model
+receives the \emph{full} history $H_o=(x_1,\dots,x_o)$ (the evaluator sends every row since the start of the cell)
+and must return the SoH at absolute target EFCs $e_t$, $t\in T_o$. From the last row we read the anchor
+$S_o=\texttt{soh\_last\_cu}$ and $E_o=\texttt{EFC\_last\_cu}$: the last measured capacity and the usage at which it was measured.
+\begin{align*}
+\textbf{(A) absolute:}&\quad \hat s_t=f(H_o,\,e_t)\\
+\textbf{(B) }\Delta\textbf{SoH:}&\quad \hat\Delta_t=g(H_o,\,h_t),\quad h_t=e_t-E_o,\quad \hat s_t=S_o-\hat\Delta_t,\quad
+\hat\Delta_t\ge 0,\ \ \partial\hat\Delta/\partial h\ge 0
+\end{align*}
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}\toprule
+\textbf{Input group} & \textbf{Features of $g$}\\\midrule
+Anchor & $S_o$, $E_o$\\
+Horizon & $h_t=e_t-E_o$; staleness $d_o=e_o-E_o$ (the cell has kept aging since its last CU)\\
+CU history (\S3) & number of CUs $m$, fade rate since first CU, rate over last interval, curvature, SoH at first CU\\
+Usage \& stress & recent-window stats of $T$, C-rate, SoC window, rest; cumulative-hour ratios; days/EFC\\\bottomrule
+\end{tabular}\end{center}
+\begin{itemize}
+\item \textbf{Tabular:} one row per (origin, target) pair, fed to a GBM with a monotone constraint on $h_t$.
+\item \textbf{Curve:} predict a fade curve once per origin, e.g.\ $\hat\Delta(h)=a\,h^{b}$ with $(a,b)>0$ output by a model of $H_o$;
+monotone by construction, and all targets come from one evaluation.
+\item \textbf{Training:} build $(o,t)$ pairs from training cells exactly as the evaluator does. Use an L1 loss with each pair weighted by $1/|P_c|$
+(one over the number of pairs in its cell), so training optimises the server's macro-per-cell MAE.
+\item \textbf{Before the first CU} (possible at test time): fall back to a population prior for $S_o$ (the baseline uses $S_o=100$).
+\end{itemize}
+
+\section{Why predict $\Delta$SoH}
+\begin{enumerate}
+\item \textbf{It uses the only measurement of the target.} In (A) the model must learn ``output $\approx S_o$ + correction''. Trees copy a
+continuous input poorly (many splits, no extrapolation outside the training range). (B) builds the identity in; only the fade is learned.
+\item \textbf{It gets the boundary condition for free.} The target is an interpolation that passes through each CU value, so $\Delta=0$ at $h=0$. Error starts at
+zero and grows with horizon, whereas (A) can be wrong even at $h=0$.
+\item \textbf{It respects the physics.} Capacity does not come back: $\Delta\ge0$ and grows with $h$. That is trivial to enforce in (B); nothing enforces it across targets in (A).
+\item \textbf{It transfers better.} Cells and corpora differ in \emph{level} (initial capacity spread, reference capacity), whereas the \emph{fade rate} is
+what depends on operating conditions ($T$, C-rate, SoC), which are in our features. Subtracting the anchor removes the cell-specific level and leaves the transferable part.
+That bears directly on the ``new cell type'' and transfer-learning questions.
+\item \textbf{It needs less data.} A smaller, physically constrained hypothesis space suits the challenge's main question.
+\end{enumerate}
+\caveat{\textbf{Caveat (first measurement on train, official protocol, macro MAE):} a constant equal to the global mean SoH scores
+$\approx 7.3$; holding the last CU flat scores $\approx 11.1$; the \texttt{mean\_rate} baseline scores $\approx 26.5$. Targets run to the end of each series,
+so horizons of hundreds to thousands of EFC carry much of the score. There the fade estimate matters more than the anchor, and a bad fade model
+(e.g.\ linear extrapolation running off toward 0\,\%) loses to a bounded guess.
+$\Rightarrow$ (B) is the better formulation but no guarantee of a better score; its value lies entirely in $g$.
+\textbf{First experiment:} the same model and features trained on (A) vs (B), compared by horizon bucket.}
+
+\section{Rebuilding each cell's capacity history}
+\textbf{How.} Each row carries the most recent CU, $(\texttt{soh\_last\_cu},\texttt{EFC\_last\_cu})$, which stays constant until the next CU and then jumps.
+Since \texttt{predict()} receives the full history, its distinct pairs are exactly all the CUs measured so far:
+\[
+\mathrm{CU}(o)=\operatorname{unique}\{(\texttt{EFC\_last\_cu}_k,\ \texttt{soh\_last\_cu}_k):k\le o\}=\{(E^{(1)},S^{(1)}),\dots,(E^{(m)},S^{(m)})\}.
+\]
+They are inputs, so using them is legal and causal. Example from the first cell: CUs at EFC 1.1, 28.3, 120.4, 227.0, 330.1, \dots\ with SoH
+98.5, 96.1, 92.6, 90.3, 88.7, \dots\ These values match the target \texttt{soh\_pct} at the same EFC to within $\approx0.004$ pts:
+the target curve is pinned to them.
+
+\textbf{Why it is useful.}
+\begin{itemize}
+\item \textbf{The cell's own trajectory, not one point:} its fade rate and whether it is speeding up (an early sign of a knee, when lithium plating takes over).
+A single anchor cannot tell a fast-aging cell from a slow one.
+\item \textbf{Per-cell learning from a few labels:} a test cell's past CUs act as a handful of labels for that very cell. Fit $S(e)=S^{(1)}-a\,e^{b}$ to them
+and let a population model correct it. Adapting to a new cell type from its first few CUs is the same idea at corpus level.
+\item \textbf{The baseline GRU discards it:} it sees only the last 32 rows, shorter than the gap between CUs, so at most one CU.
+\end{itemize}
+\textbf{Limit.} CUs are sparse ($m$ is small early in life) and local slopes are noisy. The slope before mid-life correlates only weakly ($\approx0.26$)
+with the slope after it, because knees break extrapolation. The CU history is a strong input, not the whole answer: it needs the stress features and population knowledge alongside it.
+
+\end{document}
