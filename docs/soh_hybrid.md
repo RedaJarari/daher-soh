@@ -81,7 +81,12 @@ The reference-curve neighbours never include the cell itself during training.
 2. **Sudden fade between check-ups** (peaks over threshold, GPD): heavy tail,
    ξ = +0.47 [+0.30, +0.68]. 1 interval in 1,000 fades faster than 87 pts / 100 EFC.
    A normal model underestimates the probability of rare drops by 7× to more than 1000×.
-3. **Model's optimistic errors** (predicted SoH above truth, CV residuals):
+3. **Model's optimistic errors** (predicted SoH above truth, CV residuals; U = true ΔSoH − predicted ΔSoH).
+   The pooled peaks-over-threshold fit bends past 35 pts because all those values come from
+   2 knee cells, and ξ turns negative at high thresholds (−0.30 at q99): the errors are capped.
+   **Declustered version (preferred):** one worst error per cell, GEV fit (ξ = −0.03, KS p = 0.34,
+   straight QQ plot): half of the cells see a worst error above 11 pts, 1 in 10 above 24 pts,
+   1 in 20 above 29 pts, 1 in 100 above 39 pts. Pooled results, for reference:
    ξ = +0.14; P(error > 10 pts) = 3.8 %, P(> 20 pts) ≈ 1 %. 1-in-100 margin 19 pts,
    1-in-1,000 margin 39 pts. A normal model would put the 15-point risk 12× too low.
 
@@ -126,6 +131,7 @@ The reference-curve neighbours never include the cell itself during training.
 | ![](figures/07_evt_weibull_end_of_life.png) | End of life: Kaplan-Meier vs Weibull, and Weibull probability plot |
 | ![](figures/08_evt_backtest.png) | Out-of-sample backtest: predicted vs observed rare-event frequencies |
 | ![](figures/09_grid_search.png) | Grid search over leaves × minimum leaf size |
+| ![](figures/11_error_declustered_gev.png) | Why the model-error QQ plot bends: every error above 35 pts comes from 2 knee cells (clustered, not independent). Declustered fix: worst error per cell, GEV fit, straight QQ |
 | ![](figures/10_predictions_all_heldout.png) | SoH vs EFC on all 27 held-out cells, sorted best to worst: true SoH, check-ups, forecasts from 5 origins (light = early, dark = late). One large figure per cell in `figures/predictions/` |
 
 Figures 3, 4 and 10 use a model trained without the 27 plotted cells (fold 0); figure 10 uses the final settings.

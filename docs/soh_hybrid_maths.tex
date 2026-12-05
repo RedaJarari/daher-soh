@@ -284,6 +284,21 @@ defined when at least two previous intervals exist (knee events).
 (the model never saw cell $c$), using 400 pairs per cell so that every cell weighs the same.
 \end{enumerate}
 
+\subsection{Declustering the model errors: block maxima per cell}
+The excesses of $U$ are not independent: all values above 35 points come from two cells with a
+sudden knee, and the GPD shape turns negative at high thresholds ($\xi=-0.22$ at $q_{98}$,
+$-0.30$ at $q_{99}$), i.e.\ the errors have an upper end point. Taking one value per independent
+episode removes the clustering: with the cell as the block, $M_c=\max_{(o,t)\in P_c}U_{c,o,t}$.
+\begin{theorem}[Fisher--Tippett--Gnedenko, maxima]
+If $(\max_{i\le n}X_i-b_n)/a_n$ has a non-degenerate limit, it is a Generalised Extreme Value law
+\begin{equation}
+G(m)=\exp\Big\{-\Big[1+\xi\,\frac{m-\mu}{\sigma}\Big]^{-1/\xi}\Big\},\qquad 1+\xi(m-\mu)/\sigma>0 .
+\end{equation}
+\end{theorem}
+Fitted on the 131 per-cell maxima: $\xi=-0.03$ (close to Gumbel), KS $p=0.34$, QQ correlation
+$0.989$. The return level exceeded by a share $q$ of cells is $G^{-1}(1-q)$: 11.2 points for half
+of the cells, 24.1 for one in ten, 28.9 for one in twenty, 39.2 for one in a hundred.
+
 \subsection{Uncertainty: bootstrap over cells}
 Observations of one cell are dependent, so the resampling unit is the cell. For
 $b=1,\dots,B$ ($B=500$), draw $N$ cells with replacement, pool their observations, refit, and

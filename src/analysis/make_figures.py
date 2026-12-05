@@ -293,6 +293,48 @@ def fig_qq(r, e):
     save(fig, "05_evt_qq_plots.png")
 
 
+def fig_error_declustered(e):
+    """Why the pooled error QQ bends (clustering) and the declustered fix (GEV on per-cell maxima)."""
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+    ax = axes[0]
+    x = e.under.to_numpy()
+    u, xi, sig, _ = fit_gpd(x, 0.90)
+    big = e[e.under > u].sort_values("under")
+    worst = big[big.under > 35].cell.value_counts().index[:2]
+    z = big.under.to_numpy() - u
+    n = len(z)
+    theo = stats.genpareto.ppf((np.arange(1, n + 1) - 0.5) / n, xi, 0, sig) + u
+    mask = big.cell.isin(worst).to_numpy()
+    ax.plot(theo[mask], big.under.to_numpy()[mask], linestyle="none", marker="s", markersize=4,
+            color=ORANGE, label=f"2 knee cells ({mask.sum()} of {len(mask)} values)", zorder=2)
+    ax.plot(theo[~mask], big.under.to_numpy()[~mask], linestyle="none", marker="o", markersize=3,
+            color=BLUE, label="129 other cells", zorder=3)
+    lim = [u, theo.max()]
+    ax.plot(lim, lim, color=INK2, linestyle="--", linewidth=1, label="Perfect fit")
+    ax.set_xlabel("GPD quantile (pts)")
+    ax.set_ylabel("Observed optimistic error (pts)")
+    ax.set_title("Pooled errors: the bend is 2 cells\n(all values above 35 pts come from them)", fontsize=10)
+    ax.legend(loc="upper left", fontsize=8)
+    ax = axes[1]
+    m = np.sort(e.groupby("cell").under.max().to_numpy())
+    c, loc, sc = stats.genextreme.fit(m)
+    n = len(m)
+    theo = stats.genextreme.ppf((np.arange(1, n + 1) - 0.5) / n, c, loc, sc)
+    sims = np.sort(stats.genextreme.rvs(c, loc, sc, size=(300, n), random_state=RNG), axis=1)
+    lo, hi = np.percentile(sims, [5, 95], axis=0)
+    ax.fill_between(theo, lo, hi, color=BLUE, alpha=0.15, linewidth=0, label="90 % envelope")
+    ax.plot(theo, m, linestyle="none", marker="o", markersize=4, color=BLUE, label="Worst error of each cell")
+    lim = [theo.min(), theo.max()]
+    ax.plot(lim, lim, color=INK2, linestyle="--", linewidth=1, label="Perfect fit")
+    ax.set_xlabel("GEV quantile (pts)")
+    ax.set_ylabel("Observed worst error per cell (pts)")
+    ax.set_title(f"Declustered: one maximum per cell, GEV fit\nξ = {-c:+.2f}, 131 cells", fontsize=10)
+    ax.legend(loc="upper left", fontsize=8)
+    fig.suptitle("Model optimistic error: from a bent QQ plot to a straight one",
+                 x=0.01, ha="left", fontsize=11, color=INK, y=1.04)
+    save(fig, "11_error_declustered_gev.png")
+
+
 def tail_panel(ax, x, title, unit):
     xs = np.sort(x)
     emp = 1 - np.arange(1, len(xs) + 1) / (len(xs) + 1)
@@ -405,6 +447,7 @@ def main():
     e = pd.read_csv(RES / "cv_residuals_sample.csv")
     e = pd.DataFrame(dict(cell=e.cell_id, under=-e.err))
     fig_qq(r, e)
+    fig_error_declustered(e)
     fig_tails(r, e)
     fig_weibull(d)
     fig_backtest()
