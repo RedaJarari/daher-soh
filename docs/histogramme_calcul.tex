@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\newcommand{\tx}[1]{\texttt{#1}}
+\graphicspath{{figures_rul_hybrid/}}
+
+\title{Comment est construit l'histogramme des erreurs\\[2pt]
+\large Chaque calcul, pas à pas, sur un exemple réel\\
+Daher Data Challenge 2026}
+\date{6 décembre 2026}
+
+\begin{document}
+\maketitle
+
+\noindent Ce document détaille ce qui est calculé pour produire les figures « histogramme + QQ-plot »
+des erreurs (figures 05 et 09 à 15 de \tx{rul\_hybrid.pdf}). L'exemple suivi du début à la fin est la
+figure 15 : les cibles dont le SoH réel est à $\pm0{,}25$ point de 80\,\%. Tous les nombres sont les
+vrais nombres calculés. Code : fonction \tx{figure\_soh\_above\_80} de \tx{src/rul/sigma\_estimators.py}.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{15_errors_histogram_qq_soh_at_80.png}
+\caption{La figure dont on reconstruit ici tous les calculs.}
+\end{figure}
+
+%======================================================================
+\section{Les données de départ : une erreur par paire (origine, cible)}
+%======================================================================
+L'évaluateur du challenge fait une prévision toutes les 8 lignes (l'\emph{origine} $o$) et demande le
+SoH à 8, 16, 24\dots\ lignes plus loin (les \emph{cibles} $t$). On refait exactement ce protocole avec
+5 modèles LightGBM, chacun entraîné \textbf{sans} un cinquième des cellules : chaque cellule est
+prévue par un modèle qui ne l'a jamais vue. Pour chaque paire $i=(o,t)$ on garde :
+\begin{itemize}
+\item l'horizon $\Delta e_i=\mathrm{EFC}_t-\mathrm{EFC}_o$ ;
+\item le SoH prédit $\widehat s_i$ et le SoH réel $s_i$ (cible interpolée du challenge) ;
+\item l'\textbf{erreur} $\displaystyle e_i=s_i-\widehat s_i$ (positive : le modèle était trop pessimiste ;
+négative : trop optimiste).
+\end{itemize}
+On obtient $2\,131\,430$ paires pour les 131 cellules (fichier \tx{cv\_residuals.parquet}, produit par
+\tx{python -m src.rul.hybrid predict}). Comme ce fichier ne contient que $\Delta e$ et $e$, la fonction
+\tx{with\_target\_soh} refait la même boucle pour retrouver $\mathrm{EFC}_o$, $\mathrm{EFC}_t$ et $s_i$, et
+vérifie que $\mathrm{EFC}_t-\mathrm{EFC}_o=\Delta e_i$ pour chaque ligne.
+
+%======================================================================
+\section{Étape 1 : filtrer}
+%======================================================================
+On garde les paires dont le SoH réel à la cible vérifie $79{,}75\,\%<s_i<80{,}25\,\%$ :
+\begin{equation*}
+\text{reste }N=75\,583\text{ paires, venant de }C=105\text{ cellules.}
+\end{equation*}
+Six de ces paires, prises dans deux cellules :
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Cellule & $\mathrm{EFC}_o$ & $\mathrm{EFC}_t$ & $\Delta e$ & $s$ réel & $\widehat s$ prédit & $e$ & $n_c$ & $w$ & $\sigma$ & $z$\\
+\midrule
+6063cc & 1,97 & 224,62 & 222,65 & 80,2226 & 81,8157 & $-1{,}5932$ & 57 & 0,0175 & 2,2518 & $-0{,}7075$\\
+6063cc & 1,97 & 232,63 & 230,66 & 79,9636 & 81,7367 & $-1{,}7731$ & 57 & 0,0175 & 2,2577 & $-0{,}7854$\\
+6063cc & 9,71 & 224,62 & 214,91 & 80,2226 & 81,7425 & $-1{,}5199$ & 57 & 0,0175 & 2,2460 & $-0{,}6767$\\
+fc3eb9 & 1,97 & 1699,45 & 1697,47 & 80,2406 & 70,3565 & $+9{,}8840$ & 2834 & 0,0004 & 3,3548 & $+2{,}9462$\\
+fc3eb9 & 1,97 & 1707,45 & 1705,48 & 80,1963 & 70,3565 & $+9{,}8398$ & 2834 & 0,0004 & 3,3608 & $+2{,}9278$\\
+fc3eb9 & 1,97 & 1715,57 & 1713,60 & 80,1539 & 70,3565 & $+9{,}7974$ & 2834 & 0,0004 & 3,3669 & $+2{,}9099$\\
+\bottomrule
+\end{tabular}
+\caption{Exemples de lignes avec toutes les grandeurs calculées dans les étapes suivantes.}
+\end{table}
+\noindent Lecture de la 1\textsuperscript{re} ligne : depuis l'EFC 1,97, le modèle a prédit 81,82\,\% pour l'EFC
+224,62 ; la vraie valeur était 80,22\,\% ; l'erreur est $80{,}2226-81{,}8157=-1{,}5932$ point (prévision
+trop optimiste). Pour la cellule fc3eb9, la prévision faite au tout début de vie pour 1\,700 EFC plus
+tard était trop pessimiste de près de 10 points.
+
+%======================================================================
+\section{Étape 2 : un poids par paire pour que chaque cellule compte autant}
+%======================================================================
+Les cellules n'ont pas le même nombre de paires : 57 pour 6063cc, 2\,834 pour fc3eb9 (une cellule qui
+vit longtemps reste plus longtemps autour de 80\,\% et génère beaucoup de paires). Sans correction,
+quelques cellules à longue vie domineraient l'histogramme. Comme le score du challenge, on donne le
+même poids total à chaque cellule :
+\begin{equation}
+w_i=\frac{1}{n_{c(i)}},\qquad n_c=\text{nombre de paires de la cellule }c\text{ dans le sous-ensemble},
+\qquad W=\sum_i w_i=C=105.
+\end{equation}
+Exemple : $w=1/57=0{,}0175$ pour 6063cc et $w=1/2834=0{,}0004$ pour fc3eb9 ; chaque cellule totalise 1.
+
+%======================================================================
+\section{Étape 3 : l'échelle $\sigma(\Delta e)=a+b\,\Delta e$}
+%======================================================================
+L'erreur grandit avec l'horizon ; pour comparer des erreurs d'horizons différents on les divise par une
+échelle $\sigma(\Delta e)$. Ici $a$ et $b$ viennent de l'estimateur 4, la \textbf{régression quantile} : on
+cherche la droite $q(\Delta e)=c+d\,\Delta e$ telle que 90\,\% des $|e_i|$ (pondérés) soient en dessous, en
+minimisant la perte « pinball »
+\begin{equation}
+\min_{c,d}\ \sum_i w_i\,\rho_{0{,}9}\big(|e_i|-c-d\,\Delta e_i\big),\qquad
+\rho_{0{,}9}(u)=\max\big(0{,}9\,u,\ -0{,}1\,u\big).
+\end{equation}
+Pour une loi gaussienne, 90\,\% des $|e|$ sont sous $1{,}645\,\sigma$, d'où $a=c/1{,}645$, $b=d/1{,}645$.
+Résultat sur ce sous-ensemble : $a=2{,}0852$, $b=0{,}000748$. Exemple, 1\textsuperscript{re} ligne :
+\begin{equation*}
+\sigma=2{,}0852+0{,}000748\times222{,}65=2{,}2518\text{ points.}
+\end{equation*}
+(Les trois autres estimateurs sont aussi calculés ; ils ne servent qu'au QQ-plot de droite.)
+
+%======================================================================
+\section{Étape 4 : l'erreur standardisée $z$}
+%======================================================================
+\begin{equation}
+z_i=\frac{e_i}{\sigma(\Delta e_i)}.
+\end{equation}
+Exemple : $z=-1{,}5932/2{,}2518=-0{,}7075$. Si l'hypothèse de la note était vraie
+($e\sim\mathcal N(0,\sigma^2)$), les $z_i$ suivraient exactement une loi normale centrée réduite
+$\mathcal N(0,1)$ : c'est ce que l'histogramme vérifie.
+
+%======================================================================
+\section{Étape 5 : l'histogramme pondéré (panneau de gauche)}
+%======================================================================
+On découpe l'axe $z$ de $-12$ à $+12$ en 120 classes de largeur $\Delta=0{,}2$. Pour la classe $j$
+d'intervalle $[z_j,z_j+\Delta)$, la \textbf{densité} est
+\begin{equation}
+\widehat f_j=\frac{1}{W\,\Delta}\sum_{i:\ z_i\in[z_j,z_j+\Delta)}w_i .
+\end{equation}
+Diviser par $W$ fait de l'histogramme une proportion (total 1) ; diviser par $\Delta$ le rend comparable à
+une densité, donc directement superposable à la courbe $\varphi(z)=\frac{1}{\sqrt{2\pi}}e^{-z^2/2}$.
+Trois classes calculées :
+
+\begin{table}[H]\centering
+\begin{tabular}{lrrrr}
+\toprule
+Classe & Paires & $\sum w_i$ & Densité $\widehat f_j$ & Gaussienne $\varphi$ (centre)\\
+\midrule
+$[0{,}0;\ 0{,}2)$ & 22\,863 & 19,2054 & $19{,}2054/(105\times0{,}2)=0{,}9145$ & 0,3970\\
+$[2{,}0;\ 2{,}2)$ & 194 & 0,6018 & 0,0287 & 0,0440\\
+$[4{,}6;\ 4{,}8)$ & 38 & 0,2747 & 0,0131 & 0,00001\\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent Lecture : au centre, les données sont 2,3 fois plus concentrées que la gaussienne (beaucoup
+d'erreurs presque nulles) ; à $z\approx4{,}7$ elles sont $1\,300$ fois plus fréquentes : c'est la
+\emph{queue lourde}. L'axe vertical est en \textbf{échelle logarithmique}, sinon les classes au-delà de
+$\pm3$ (densités de $10^{-2}$ à $10^{-5}$) seraient invisibles à côté du pic.
+
+%======================================================================
+\section{Étape 6 : les deux indicateurs du titre}
+%======================================================================
+\begin{align}
+\text{part dans }\pm1{,}645&=\frac{1}{W}\sum_i w_i\,\mathbf 1\{|z_i|\le1{,}645\}=0{,}8997\approx90{,}0\,\%,\\
+\text{part au-delà de }\pm4&=\frac{1}{W}\sum_i w_i\,\mathbf 1\{|z_i|>4\}=0{,}0097\approx0{,}97\,\%.
+\end{align}
+La première vaut 90\,\% par construction (l'estimateur 4 est calibré pour cela). La seconde vaudrait
+0,006\,\% pour une gaussienne : il y a ici 160 fois plus d'erreurs extrêmes que prévu.
+
+%======================================================================
+\section{Étape 7 : le QQ-plot (panneau de droite)}
+%======================================================================
+Un QQ-plot compare, pour une même probabilité $p$, le quantile observé et le quantile théorique.
+\paragraph{Quantile observé pondéré.} On trie les $z_i$ : $z_{(1)}\le\dots\le z_{(N)}$, avec leurs poids
+$w_{(k)}$. La probabilité cumulée attribuée au $k$-ième point est
+\begin{equation}
+F_k=\frac{1}{W}\Big(\sum_{l\le k}w_{(l)}-\tfrac12\,w_{(k)}\Big),
+\end{equation}
+(le $-\tfrac12w_{(k)}$ place chaque point au milieu de sa propre masse), puis le quantile observé
+$\widehat q(p)$ est obtenu par interpolation linéaire de $p\mapsto z$ entre les points $(F_k,z_{(k)})$
+(fonction \tx{weighted\_quantiles}).
+\paragraph{Quantile théorique.} $q_{\mathcal N}(p)=\Phi^{-1}(p)$, le quantile de la loi normale.
+\paragraph{Points tracés.} $\big(\Phi^{-1}(p),\ \widehat q(p)\big)$ pour environ 320 valeurs de $p$ entre $10^{-5}$
+et $1-10^{-5}$, plus serrées dans les queues. Si les erreurs étaient gaussiennes, tous les points seraient
+sur la droite $y=x$.
+
+\begin{table}[H]\centering
+\begin{tabular}{lrrr}
+\toprule
+$p$ & $\Phi^{-1}(p)$ (gaussienne) & $\widehat q(p)$ (observé) & Lecture\\
+\midrule
+0,01 & $-2{,}326$ & $-2{,}355$ & sur la droite\\
+0,05 & $-1{,}645$ & $-1{,}583$ & sur la droite\\
+0,50 & $0{,}000$ & $0{,}038$ & médiane presque nulle\\
+0,95 & $1{,}645$ & $1{,}788$ & légèrement au-dessus\\
+0,99 & $2{,}326$ & $3{,}992$ & très au-dessus : queue droite lourde\\
+\bottomrule
+\end{tabular}
+\caption{Quelques points du QQ-plot de l'estimateur 4.}
+\end{table}
+\noindent Les courbes des autres estimateurs utilisent le même $z_i=e_i/(a+b\,\Delta e_i)$ avec leurs propres
+$a,b$ : changer $a$ et $b$ étire la courbe, mais ne peut pas la redresser.
+
+%======================================================================
+\section{Récapitulatif}
+%======================================================================
+\begin{enumerate}
+\item Erreurs de validation croisée $e_i=s_i-\widehat s_i$ par paire (origine, cible).
+\item Filtre sur le SoH réel à la cible (et éventuellement sur l'EFC).
+\item Poids $w_i=1/n_c$ : chaque cellule pèse 1.
+\item $\sigma(\Delta e)=a+b\,\Delta e$ par régression quantile (et les 3 autres estimateurs).
+\item $z_i=e_i/\sigma(\Delta e_i)$.
+\item Histogramme pondéré en densité, axe log, comparé à $\varphi(z)$.
+\item Parts dans $\pm1{,}645$ et au-delà de $\pm4$.
+\item QQ-plot : quantiles pondérés de $z$ contre $\Phi^{-1}(p)$.
+\end{enumerate}
+\paragraph{Reproduire.} Depuis la racine du dépôt (branche \tx{rul-hybrid}) :
+\begin{verbatim}
+python -c "from src.rul.sigma_estimators import figure_soh_above_80;
+figure_soh_above_80(min_efc=None, fname='mon_plot.png',
+                    json_name='mes_chiffres.json', min_soh=79.75, max_soh=80.25)"
+\end{verbatim}
+Les nombres (a, b, couvertures, queues) sont écrits dans \tx{experiments/rul\_hybrid/mes\_chiffres.json}.
+\end{document}

@@ -1,5 +1,7 @@
 # RUL with confidence: LightGBM forecast + Brownian-motion uncertainty
 
+How each error histogram is computed, step by step with real numbers (French): [`histogramme_calcul.pdf`](histogramme_calcul.pdf).
+
 Write-up with the mathematics: [`rul_hybrid.pdf`](rul_hybrid.pdf) (source `rul_hybrid.tex`), starting with a
 roadmap of the whole theory from A to Z.
 Starting point: the team's note [`notes/IMG_1663_confidence_note.jpg`](notes/IMG_1663_confidence_note.jpg).
