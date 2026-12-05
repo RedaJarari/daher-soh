@@ -136,6 +136,31 @@ collapse at a knee. A constant $\theta$ cannot represent this, and check-up incr
 from Gaussian (Figure~\ref{fig:qq}).
 \end{enumerate}
 
+\subsection{The original script in four pictures}
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{simple/S1_script_assumption_vs_reality.png}
+\caption{Orange: 30 cells simulated with the script's $\widehat\theta,\widehat\sigma$, starting at SoH
+90\,\%. Grey: the 126 real cells from the moment they reach 90\,\%. The script assumes every cell
+falls along the same line and reaches 80\,\% after about 320 EFC; real cells reach it after 20 to
+2{,}500 EFC.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{simple/S2_same_prediction_for_every_cell.png}
+\caption{Two real cells at SoH 90\,\%: the script gives both 323 EFC left (90\,\%: 272--383). The
+truth is 63 EFC for one and 1{,}166 for the other.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{simple/S3_true_life_vs_interval.png}
+\caption{Each dot is the true remaining life of a cell from SoH 90\,\%; the band is the predicted
+90\,\% interval. Left: the script's interval contains 8 of 126 cells. Right: the same script with the
+noise estimated on check-ups contains 84 of 126.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{simple/S4_outcomes.png}
+\caption{For each landmark, share of cells that reached end of life earlier than the interval,
+inside it, or later. Dashed line: the 90\,\% target.}
+\end{figure}
+
 %======================================================================
 \section{Improved estimators}
 %======================================================================
@@ -306,6 +331,7 @@ From the repository root, with \tx{train.parquet} at the root:
 \item \tx{python -m src.rul.run\_rul}: the four variants, cross-validation, tables
 (\tx{experiments/rul/summary.csv}, \tx{landmark\_predictions.csv},
 \tx{parameters\_all\_cells.json}) and figures (\tx{docs/figures\_rul/}).
+\item \tx{python -m src.rul.simple\_plots}: the four simple figures (\tx{docs/figures\_rul/simple/}).
 \item \tx{src/rul/wiener.py}: model, estimators and evaluation.
 \end{itemize}
 

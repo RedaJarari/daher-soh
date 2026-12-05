@@ -18,6 +18,17 @@ True median RUL: 278 EFC. Main findings: the original noise estimate is 47× too
 per-cell drift helps but all Wiener variants stay imprecise (median relative error 60-70 %) and
 C, D are pessimistic, because fade is fast at first, then slow, then may collapse (knees).
 
+## The original script in four pictures (`figures_rul/simple/`)
+
+| Figure | What it shows |
+|---|---|
+| ![](figures_rul/simple/S1_script_assumption_vs_reality.png) | **S1.** Orange: 30 cells simulated with the script's θ and σ, starting at SoH 90 %. Grey: the 126 real cells from the moment they reach 90 %. The script imagines every cell falls along the same straight line and reaches 80 % after about 320 EFC; real cells reach it anywhere from 20 to 2,500 EFC |
+| ![](figures_rul/simple/S2_same_prediction_for_every_cell.png) | **S2.** Two real cells at SoH 90 %. The script gives both the same answer (323 EFC left, 90 % sure 272–383). The short-lived one had 63 EFC left, the long-lived one 1,166 |
+| ![](figures_rul/simple/S3_true_life_vs_interval.png) | **S3.** Each dot is a cell's true remaining life from SoH 90 %. The band is the script's 90 % interval: it catches 8 of 126 cells. With the noise measured on check-ups (right), the band catches 84 of 126 |
+| ![](figures_rul/simple/S4_outcomes.png) | **S4.** For each landmark: share of cells that died earlier than the interval (orange), inside it (blue), or lived longer (green). Original script: about half die earlier, 40 % live longer, under 15 % inside. Per-cell drift: 82-88 % inside |
+
+## Detailed figures
+
 | Figure | Content |
 |---|---|
 | ![](figures_rul/01_interpolated_vs_measured.png) | Interpolated rows vs measured check-ups; noise estimates |
@@ -32,6 +43,7 @@ C, D are pessimistic, because fade is fast at first, then slow, then may collaps
 ```bash
 python -m src.rul.original_script   # the team's script, 2 fixes (parquet reader, typo)
 python -m src.rul.run_rul           # 4 variants, CV, tables in experiments/rul/, figures in docs/figures_rul/
+python -m src.rul.simple_plots      # the 4 simple figures of the original script
 ```
 
 `src/rul/wiener.py` holds the model, estimators and evaluation.
