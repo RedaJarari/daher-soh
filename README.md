@@ -29,7 +29,36 @@ Daher Data Challenge, 4–6 Dec 2026.
 | `lodo` | Leave one domain out: can **veto** a model that fails on a new cell type |
 | `sealed` | ~15% of cells, official script, opened **only before each submission** |
 
-`splits.json` is frozen: everyone uses the same splits.
+`splits.json` is frozen: everyone uses the same splits. It was generated once by `python src/make_splits.py`
+(deterministic, seed 2026) and stores the `train.parquet` fingerprint.
+Cells are grouped by **operating condition**: replicate cells run under the same condition are near-twins
+(~0.6 SoH pts apart vs ~6.9 for random cells), so a whole group always stays on the same side of a split.
+131 cells → 71 condition groups; sealed = 21 cells (12 groups).
+
+## Evaluating a model
+
+A model is `src/models/<name>.py` exposing `class Model` with 4 methods:
+`fit(train_df) -> self`, `predict(history_df, target_efc) -> array of SoH %`, `save(folder)`, `load(folder)` (classmethod).
+Models never read the data or the splits themselves: the bench does. It scores the model after
+`save` -> `load` (like the official worker), so `load` must restore everything `predict` needs.
+
+```bash
+python -m src.bench run <name>          # cv + lodo -> results/<name>__<date>__<commit>.json
+python -m src.bench leaderboard         # latest clean run of each model, ranked by cv MAE
+python -m src.bench compare <a> <b>     # bootstrap over condition groups: is a really better than b?
+python -m src.bench sealed <name>       # official script on sealed cells, only before a submission
+python -m src.bench selftest            # checks our protocol == official script
+```
+
+- Runs on uncommitted code are marked **dirty** and hidden from the leaderboard: commit, then run.
+  **Don't edit code while a bench is running.**
+- Results are only compared if they were scored with the same `splits.json`, `schema.json`, official script,
+  `src/protocol.py`, `src/metrics.py` and `src/bench.py`: changing any of them means rerunning the models.
+- Clean = `src/`, `splits.json`, `submissions/`, `schema.json` fully committed (new untracked files count as dirty).
+- `sealed` refuses unless the model has a clean run on the current commit, its lodo MAE averaged over the
+  3 domains is at most 5% worse than the cv champion's, and sealed has been opened fewer than 2 times.
+  Each opening is logged in `results/sealed_log.json` before the score exists.
+- Commit your result JSON with your model. Out-of-fold predictions (`results/oof/*.parquet`) stay local.
 
 ## Submission
 
