@@ -210,6 +210,15 @@ Restricting to $80\,\%<\mathrm{SoH}<95\,\%$ (Figure~\ref{fig:hist8095}) removes 
 SoH $>80\,\%$ subset, because cells leave the 95--100\,\% range within their first few dozen EFC; the
 estimates and the shape are practically unchanged ($a=1.5$ to $2.9$, $b\approx0$, 2.5\,\% beyond $\pm4$).
 
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{12_errors_histogram_qq_soh_80_90.png}
+\caption{Targets with $80\,\%<$ true SoH $<90\,\%$ (736{,}880 pairs, 131 cells).}
+\label{fig:hist8090}
+\end{figure}
+With $80\,\%<\mathrm{SoH}<90\,\%$ (Figure~\ref{fig:hist8090}, 736{,}880 pairs) the picture is the same:
+$a=1.7$ to $2.9$, $b\approx0$, 2.1\,\% of standardised errors beyond $\pm4$, heavy positive tail
+(pessimistic forecasts) up to $+11$.
+
 \paragraph{What the plots show.} Figures~\ref{fig:hist} and~\ref{fig:hist_h} confirm the diagnosis: the
 model $e\sim\mathcal N(0,(a+b\Delta e)^2)$ describes the bulk of the errors (QQ curves on the line between
 $-1.5$ and $+1.5$) but not the tails, which are much heavier and asymmetric (larger optimistic errors).
