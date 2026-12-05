@@ -307,3 +307,5 @@ if __name__ == "__main__":
                         max_soh=95)
     figure_soh_above_80(None, "12_errors_histogram_qq_soh_80_90.png", "sigma_linear_estimators_soh_80_90.json",
                         max_soh=90)
+    figure_soh_above_80(None, "13_errors_histogram_qq_soh_80_85.png", "sigma_linear_estimators_soh_80_85.json",
+                        max_soh=85)
