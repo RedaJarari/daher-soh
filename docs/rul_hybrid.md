@@ -1,6 +1,7 @@
 # RUL with confidence: LightGBM forecast + Brownian-motion uncertainty
 
-Write-up with the mathematics: [`rul_hybrid.pdf`](rul_hybrid.pdf) (source `rul_hybrid.tex`).
+Write-up with the mathematics: [`rul_hybrid.pdf`](rul_hybrid.pdf) (source `rul_hybrid.tex`), starting with a
+roadmap of the whole theory from A to Z.
 Starting point: the team's note [`notes/IMG_1663_confidence_note.jpg`](notes/IMG_1663_confidence_note.jpg).
 
 **Idea.** True SoH = LightGBM forecast ŝ(Δe) + error ε, ε ~ N(0, σ²(Δe)). Then the survival
@@ -8,6 +9,20 @@ curve is S(Δe) = P(RUL > Δe) = Φ((ŝ(Δe) − 80) / σ(Δe)), and the RUL at 
 ŝ(Δe) − 80 = z₁₋α σ(Δe). A Brownian error model gives σ²(Δe) = s₀² + w·Δe + κ·Δe²; fitted on
 cross-validation errors, κ = 0: the spread grows like √Δe (2.1 pts at the origin, 4 at 300 EFC,
 6.4 at 1,000 EFC).
+
+**Estimating a and b in the note's σ = a + b·Δe (no Brownian motion)** — four estimators on the
+cross-validation errors (`python -m src.rul.sigma_estimators`; details in the PDF, section 2):
+
+| Estimator | a | b | Errors inside ±1.645σ |
+|---|---|---|---|
+| 1. Moments on bins (RMS) | 2.49 | 0.0038 | 87.1 % |
+| 2. Regression of \|e\| (E\|e\| = σ√(2/π)) | 3.14 | 0.0004 | 85.6 % |
+| 3. Maximum likelihood | 4.72 | 0.00025 | 91.5 % |
+| 4. 90 % quantile regression of \|e\| | 4.10 | 0.00063 | 90.0 % |
+
+They disagree because the errors are heavy-tailed (RMS / mean\|e\| = 1.6-2.5 instead of 1.25 for a
+Gaussian): the RMS follows the few huge knee errors, the others the bulk. For a 90 % interval,
+quantile regression (4) is the recommended estimator.
 
 **Results** (378 RUL predictions, 126 cells never seen in training; true median RUL 278 EFC):
 

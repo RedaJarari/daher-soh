@@ -35,8 +35,40 @@ model) to 43 EFC, the median relative error from 63\,\% to 15\,\%, the bias disa
 1.01) and the 90\,\% intervals contain the truth 95\,\% of the time.
 \end{abstract}
 
+
 %======================================================================
-\section{From a SoH forecast to a survival curve (the team's note)}
+\section*{Roadmap: the theory from A to Z}
+%======================================================================
+\begin{enumerate}
+\item[A.] \textbf{Data.} SoH is measured only at check-ups (CU); between them the target is a PCHIP
+interpolation. Score: absolute error averaged per cell, then over cells.
+\item[B.] \textbf{Forecaster} (\tx{soh\_hybrid\_maths.pdf}, branch \tx{lightgbm-soh-hybrid}):
+$\widehat s=S_K-\widehat\ell$, $S_K$ the last measured SoH, $\widehat\ell$ the loss predicted by LightGBM
+(L1 objective $\Rightarrow$ conditional median), 63 causal features, same weight per cell.
+Because $S_K$ is exact, an error on SoH equals an error on $\Delta$SoH.
+\item[C.] \textbf{Why uncertainty.} The forecast error grows with the horizon $\Delta e$; a RUL needs
+$\Prob(\text{SoH still}>80\,\%)$, not one number.
+\item[D.] \textbf{The note} (Section~\ref{sec:note}): $\mathrm{SoH}=\widehat s+\varepsilon$,
+$\varepsilon\sim\mathcal N(0,\sigma^2(\Delta e))$, no recovery $\Rightarrow$
+$S(\Delta e)=\Phi\big((\widehat s-80)/\sigma\big)$, $\mathrm{RUL}_{1-\alpha}$ solves
+$\widehat s-80=z_{1-\alpha}\sigma$.
+\item[E.] \textbf{Estimating $\sigma(\Delta e)$}: without a process model, four estimators of $a+b\Delta e$
+(Section~\ref{sec:ab}); with a Brownian model, $\sigma^2=s_0^2+w\Delta e+\kappa\Delta e^2$
+(Section~\ref{sec:brown}).
+\item[F.] \textbf{Wiener process} (\tx{rul\_estimator.pdf}): $D(t)=\theta t+\sigma B(t)$, first passage
+inverse Gaussian, MLE $\widehat\theta=\sum\Delta D/\sum\Delta t$. Here its Brownian part is kept
+for the noise and the LightGBM forecast replaces the constant drift; the first passage of the noisy
+path is the physically consistent RUL (Section~\ref{sec:path}).
+\item[G.] \textbf{Evaluation}: 378 landmark predictions, typical error, 90\,\% coverage, bias
+(Section~\ref{sec:eval}).
+\item[H.] \textbf{Extreme values} (\tx{soh\_hybrid\_maths.pdf}): the errors are heavy-tailed (a few knee cells);
+for 99\,\% and beyond, a GPD/GEV tail replaces the Gaussian one.
+\item[Z.] \textbf{Chain}: forecast $\to$ error law growing with $\Delta e$ $\to$ survival curve and RUL
+quantiles $\to$ extreme-value tail for the rare large errors.
+\end{enumerate}
+
+%======================================================================
+\section{From a SoH forecast to a survival curve (the team's note)}\label{sec:note}
 %======================================================================
 \paragraph{Hypothesis.} A model $f_\theta$ predicts, from the history up to the origin $o$, the SoH
 at any future cycle. For a horizon $\Delta e=\text{target EFC}-\mathrm{EFC}_o$:
@@ -65,7 +97,69 @@ Because $\widehat s$ is not exactly monotone and $\sigma$ grows, we enforce the 
 assumption with $S(\Delta e)\leftarrow\min_{u\le\Delta e}S(u)$.
 
 %======================================================================
-\section{What form for $\sigma(\Delta e)$? The Brownian answer}
+\section{Estimating $a$ and $b$ in $\sigma(\Delta e)=a+b\,\Delta e$ without a process model}\label{sec:ab}
+\paragraph{Data.} Each cross-validation pair gives an error $e_i=s_i-\widehat s_i$ (the model never saw
+the cell) and its horizon $\Delta e_i$: about $2.1$ million pairs from 131 cells. Pair $i$ of cell $c$
+weighs $w_i\propto 1/n_c$, so every cell has the same total weight, as in the score. The model is
+$e_i\sim\mathcal N\big(0,\sigma_i^2\big)$ with $\sigma_i=a+b\,\Delta e_i$.
+
+\paragraph{1. Moments on bins.} Since $\E[e^2]=\sigma^2$, group the horizons in bins, compute the RMS
+error of each bin (cells weighted equally), and fit $a+b\,\Delta e$ to it by non-negative least squares.
+
+\paragraph{2. Regression of $|e|$.} For $Z\sim\mathcal N(0,1)$,
+$\E|Z|=2\int_0^\infty z\,\varphi(z)\,dz=\sqrt{2/\pi}$, so $\E|e|=\sigma\sqrt{2/\pi}$ and
+$\sqrt{\pi/2}\,|e_i|=a+b\,\Delta e_i+\text{noise}$: a weighted linear regression with the closed-form
+solution
+\begin{equation}
+\binom{\widehat a}{\widehat b}=(X^\top WX)^{-1}X^\top W y,\qquad X=[\bm 1,\ \Delta\bm e],\ y_i=\sqrt{\pi/2}\,|e_i|.
+\end{equation}
+
+\paragraph{3. Maximum likelihood.} Maximise
+$\ell(a,b)=-\sum_i w_i\big[\log\sigma_i+e_i^2/(2\sigma_i^2)\big]$. The score equations
+\begin{equation}
+\sum_i w_i\,\frac{1}{\sigma_i}\Big(\frac{e_i^2}{\sigma_i^2}-1\Big)=0,\qquad
+\sum_i w_i\,\frac{\Delta e_i}{\sigma_i}\Big(\frac{e_i^2}{\sigma_i^2}-1\Big)=0
+\end{equation}
+say that the standardised squared error averages 1, with weights $1/\sigma_i$ and $\Delta e_i/\sigma_i$.
+No closed form: solved numerically over $(\log a,\log b)$.
+
+\paragraph{4. Quantile regression.} The pinball loss $\rho_\tau(u)=\max(\tau u,(\tau-1)u)$ is minimised in
+$q$ by the $\tau$-quantile: $\frac{d}{dq}\E\rho_\tau(Y-q)=-\tau\Prob(Y>q)+(1-\tau)\Prob(Y<q)=0
+\Rightarrow\Prob(Y<q)=\tau$. Fitting $q_{0.9}(\Delta e)=c+d\,\Delta e$ to $Y=|e|$ gives the half-width
+of a 90\,\% interval directly, with no Gaussian assumption; under the Gaussian model
+$q_{0.9}=1.645\,\sigma$, so $a=c/1.645$, $b=d/1.645$.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Estimator & $a$ & $b$ & $\sigma(100)$ & $\sigma(1000)$ & Errors inside $\pm1.645\sigma$\\
+\midrule
+1. Moments on bins & 2.49 & 0.00379 & 2.87 & 6.28 & 87.1\,\%\\
+2. Regression of $|e|$ & 3.14 & 0.00038 & 3.18 & 3.52 & 85.6\,\%\\
+3. Maximum likelihood & 4.72 & 0.00025 & 4.74 & 4.97 & 91.5\,\%\\
+4. Quantile regression & 4.10 & 0.00063 & 4.16 & 4.73 & 90.0\,\% (by construction)\\
+\bottomrule
+\end{tabular}
+\caption{The note's linear model estimated four ways ($\sigma$ in SoH points; target coverage 90\,\%).
+Cell bootstrap (1{,}000 resamples) of estimator 2: $a\in[2.71,3.65]$, $b\in[-0.0002,0.0010]$.}
+\end{table}
+
+\paragraph{Why they disagree.} The errors are not Gaussian. For a Gaussian,
+$\mathrm{RMS}/\E|e|=\sqrt{\pi/2}=1.25$; here the ratio (all pairs) is 2.49 for $\Delta e\le50$, 2.26 for
+50--300, 1.85 for 300--1{,}000 and 1.63 beyond: heavy tails. ``$\sigma$'' is then not one number:
+the RMS (estimator 1) is driven by the few very large errors of knee cells, which grow strongly with
+the horizon (large $b$); the mean absolute error and the likelihood (estimators 2, 3) follow the bulk of
+ordinary errors, which barely grow (small $b$, larger $a$). The slope $b$ is poorly determined: its
+bootstrap interval for estimator 2 contains 0.
+
+\paragraph{Recommendation.} For a 90\,\% interval, estimator 4 targets exactly the needed quantity and is
+distribution-free; estimator 3 is the most efficient if the Gaussian model held. The RUL evaluation of
+Section~\ref{sec:eval} uses estimator 1 (and the Brownian form fitted the same way). Code:
+\tx{python -m src.rul.sigma\_estimators}.
+
+%======================================================================
+\section{What form for $\sigma(\Delta e)$? The Brownian answer}\label{sec:brown}
 %======================================================================
 The note proposes $\sigma(\Delta e)=a+b\,\Delta e$. Model instead the forecast error as a process
 in $\Delta e$, made of three independent parts:
@@ -106,7 +200,7 @@ Right: mean error by horizon.}
 \end{figure}
 
 %======================================================================
-\section{First passage instead of a snapshot}
+\section{First passage instead of a snapshot}\label{sec:path}
 %======================================================================
 Equation~\eqref{eq:surv} reads the SoH at a single cycle. With a Brownian error the noisy path can
 dip below 80\,\% and come back; the physically meaningful RUL is the \emph{first passage}
@@ -127,7 +221,7 @@ dotted line: true RUL.}
 \end{figure}
 
 %======================================================================
-\section{Evaluation}
+\section{Evaluation}\label{sec:eval}
 %======================================================================
 Same protocol as the Wiener study: for each of the 126 cells that reach 80\,\%, landmarks at SoH
 95, 90 and 85\,\% (378 predictions); the forecast is made from the history up to the landmark by
