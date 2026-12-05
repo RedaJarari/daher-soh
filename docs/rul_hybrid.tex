@@ -1,0 +1,205 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\tx}[1]{\texttt{#1}}
+\graphicspath{{figures_rul_hybrid/}{notes/}}
+
+\title{Confidence on the estimation: remaining useful life from the\\
+LightGBM forecast with Brownian-motion uncertainty\\[2pt]
+\large Daher Data Challenge 2026}
+\date{6 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We turn the SoH forecaster into a remaining-useful-life (RUL) estimator with a survival curve
+and confidence bounds, following the team's note (Appendix~\ref{app:note}): the true SoH is the
+forecast plus a centred Gaussian error whose spread $\sigma(\Delta e)$ grows with the horizon. A
+Brownian error model gives $\sigma(\Delta e)$ its form,
+$\sigma^2(\Delta e)=s_0^2+w\,\Delta e+\kappa\,\Delta e^2$; fitted on cross-validation errors it is
+almost pure Brownian ($\kappa=0$): the error spread grows like $\sqrt{\Delta e}$. On 378 RUL
+predictions (126 cells, never seen in training) the median error falls from 151 EFC (best Wiener
+model) to 43 EFC, the median relative error from 63\,\% to 15\,\%, the bias disappears (ratio
+1.01) and the 90\,\% intervals contain the truth 95\,\% of the time.
+\end{abstract}
+
+%======================================================================
+\section{From a SoH forecast to a survival curve (the team's note)}
+%======================================================================
+\paragraph{Hypothesis.} A model $f_\theta$ predicts, from the history up to the origin $o$, the SoH
+at any future cycle. For a horizon $\Delta e=\text{target EFC}-\mathrm{EFC}_o$:
+\begin{equation}
+\widehat s(\Delta e)=f_\theta\big(X_{0:o},\ \mathrm{EFC}_o+\Delta e\big),\qquad
+\mathrm{SoH}(\Delta e)=\widehat s(\Delta e)+\varepsilon,\quad \varepsilon\sim\mathcal N\big(0,\sigma^2(\Delta e)\big).
+\end{equation}
+The model errs, not systematically on average, and more when it forecasts further.
+
+\paragraph{Survival.} If the SoH does not recover, ``the battery lasts more than $\Delta e$ cycles''
+and ``at cycle $\mathrm{EFC}_o+\Delta e$ its SoH is still above 80\,\%'' are the same event. With
+$\mathrm{RUL}_o=\mathrm{EFC}_{80}-\mathrm{EFC}_o$:
+\begin{equation}
+S(\Delta e)=\Prob(\mathrm{RUL}_o>\Delta e)=\Prob\big(\widehat s(\Delta e)+\varepsilon>80\big)
+=\Phi\Big(\frac{\widehat s(\Delta e)-80}{\sigma(\Delta e)}\Big).
+\label{eq:surv}
+\end{equation}
+\paragraph{RUL at confidence $1-\alpha$.} The guaranteed life is the largest $\Delta e$ with
+$S(\Delta e)\ge 1-\alpha$, i.e.\ the first solution of
+\begin{equation}
+\widehat s(\Delta e)-80=z_{1-\alpha}\,\sigma(\Delta e).
+\end{equation}
+More generally the RUL $p$-quantile is $q_p=\inf\{\Delta e:\ S(\Delta e)\le 1-p\}$; the median
+$q_{0.5}$ is where the forecast crosses 80\,\%, and $[q_{0.05},q_{0.95}]$ is a 90\,\% interval.
+Because $\widehat s$ is not exactly monotone and $\sigma$ grows, we enforce the no-recovery
+assumption with $S(\Delta e)\leftarrow\min_{u\le\Delta e}S(u)$.
+
+%======================================================================
+\section{What form for $\sigma(\Delta e)$? The Brownian answer}
+%======================================================================
+The note proposes $\sigma(\Delta e)=a+b\,\Delta e$. Model instead the forecast error as a process
+in $\Delta e$, made of three independent parts:
+\begin{equation}
+\varepsilon(\Delta e)=s_0Z_0+\sqrt w\,B(\Delta e)+\sqrt\kappa\,\Delta e\,Z_1,\qquad Z_0,Z_1\sim\mathcal N(0,1),
+\end{equation}
+\begin{itemize}
+\item $s_0Z_0$: the error already present at the origin (interpolated target, last check-up);
+\item $\sqrt w\,B(\Delta e)$: a Brownian motion, i.e.\ random degradation shocks accumulating
+cycle after cycle, exactly the Wiener model's diffusion;
+\item $\sqrt\kappa\,\Delta e\,Z_1$: an error on the degradation \emph{speed}, which grows linearly.
+\end{itemize}
+\begin{proposition}
+$\Var\,\varepsilon(\Delta e)=s_0^2+w\,\Delta e+\kappa\,\Delta e^2$. For $w=0$ it reduces to
+$\sigma=\sqrt{s_0^2+\kappa\Delta e^2}$, close to the note's $a+b\Delta e$ at long horizons; for
+$\kappa=0$ the spread grows like $\sqrt{\Delta e}$.
+\end{proposition}
+\paragraph{Fitting.} For every origin/target pair of the evaluator protocol, the cross-validation
+error $e=s-\widehat s$ (model trained without the cell) and $\Delta e$ are recorded. Horizons are
+grouped in logarithmic bins (17 with at least 5 cells); in each bin the mean squared error averages the cells' own means
+(each cell weighs the same). $(s_0^2,w,\kappa)\ge0$ minimise the relative squared misfit to the
+binned values (non-negative least squares); the note's $(a,b)\ge0$ are fitted the same way on the
+binned RMS. For each test fold, $\sigma$ is fitted on the other four folds only.
+
+\paragraph{Result.} On every fold $\kappa=0$: the error grows like a Brownian motion,
+$\sigma^2(\Delta e)\approx 4.35+0.036\,\Delta e$ (SoH points$^2$), i.e.\ 2.1 points at the origin,
+4 points at 300 EFC, 6.4 points at 1{,}000 EFC (Figure~\ref{fig:sigma}).
+The note's linear form fits short and medium horizons equally well but grows faster beyond
+1{,}000 EFC. The mean error is close to 0 up to 300 EFC, then negative (forecast too optimistic by
+1 to 4 points beyond 1{,}000 EFC): the unbiasedness assumption holds only at short and medium
+horizons.
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{01_sigma_vs_horizon.png}
+\caption{Left: spread of the cross-validation error by horizon, with the Brownian and linear fits.
+Right: mean error by horizon.}
+\label{fig:sigma}
+\end{figure}
+
+%======================================================================
+\section{First passage instead of a snapshot}
+%======================================================================
+Equation~\eqref{eq:surv} reads the SoH at a single cycle. With a Brownian error the noisy path can
+dip below 80\,\% and come back; the physically meaningful RUL is the \emph{first passage}
+\begin{equation}
+T=\inf\{\Delta e:\ \widehat s(\Delta e)+\varepsilon(\Delta e)\le 80\},\qquad
+S_{\text{path}}(\Delta e)=\Prob(T>\Delta e)\le S(\Delta e).
+\end{equation}
+With a time-varying mean there is no closed form, so $S_{\text{path}}$ is estimated by simulating
+1{,}000 paths of $\varepsilon$ on a 4-EFC grid. The two curves coincide when the forecast falls
+steeply through 80\,\%, and differ when it crosses slowly (Figure~\ref{fig:example}).
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{02_example_forecast_and_survival.png}
+\caption{Top: forecast from SoH 90\,\% with its 90\,\% band and simulated Brownian paths, against the
+true SoH. Bottom: survival curves from the note's formula and from the first passage of the paths;
+dotted line: true RUL.}
+\label{fig:example}
+\end{figure}
+
+%======================================================================
+\section{Evaluation}
+%======================================================================
+Same protocol as the Wiener study: for each of the 126 cells that reach 80\,\%, landmarks at SoH
+95, 90 and 85\,\% (378 predictions); the forecast is made from the history up to the landmark by
+a LightGBM model trained without that cell (5 folds by cell, same split as the Wiener study).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccc}
+\toprule
+Method & Median error & Median rel.\ error & Coverage 90\,\% & Bias ratio\\
+\midrule
+Wiener, original script & 194 & 70\,\% & 9\,\% & 1.09\\
+Wiener, drift per cell (best Wiener) & 151 & 63\,\% & 84\,\% & 0.63\\
+LightGBM forecast only & \textbf{43} & \textbf{15\,\%} & -- & \textbf{1.01}\\
+Note, $\Phi$, $\sigma=a+b\Delta e$ & 43 & 15\,\% & 95\,\% & 1.01\\
+\textbf{Note, $\Phi$, Brownian $\sigma$} & \textbf{43} & \textbf{15\,\%} & \textbf{95\,\%} & \textbf{1.01}\\
+LightGBM + Brownian paths (first passage) & 52 & 21\,\% & 94\,\% & 0.89\\
+Brownian $\sigma$ + empirical error tails & 45 & 16\,\% & 83\,\% & 1.03\\
+\bottomrule
+\end{tabular}
+\caption{378 predictions, errors in EFC; true median RUL 278 EFC. Median interval width: 776 EFC
+(linear $\sigma$), 792 (Brownian $\sigma$), 656 (paths), 408 (empirical tails). From SoH 95\,\%, the
+linear $\sigma$ gives intervals 4 times wider than the Brownian one (5{,}398 vs 1{,}302 EFC) for the
+same coverage. All variants in \tx{experiments/rul\_hybrid/summary.csv}.}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{03_metrics.png}
+\caption{Typical error, interval coverage and bias of every method.}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{04_predicted_vs_true.png}
+\caption{Predicted median vs true RUL (log scales). The LightGBM-based methods follow the diagonal
+from 10 to 3{,}000 EFC; the Wiener model cannot.}
+\end{figure}
+
+%======================================================================
+\section{Conclusions}
+%======================================================================
+\begin{itemize}
+\item \textbf{The mean path matters most.} Replacing the constant Wiener drift by the LightGBM
+forecast divides the typical error by 3.5 (151 $\to$ 43 EFC) and removes the bias: the forecaster
+uses the cell's usage and check-ups, the Wiener drift only extrapolates its past slope.
+\item \textbf{The note's formula is the right tool} for confidence: with the Brownian $\sigma$, the
+90\,\% interval covers 95\,\% (slightly conservative), and a survival curve is available for every
+cell and every horizon.
+\item \textbf{Brownian, not linear.} The error spread grows like $\sqrt{\Delta e}$ ($\kappa=0$).
+Both forms cover equally, but the linear one gives intervals up to 4 times wider far ahead.
+\item \textbf{First passage} is more pessimistic (bias 0.89) and its intervals are narrower; it is the
+physically consistent definition but, with this forecaster, the snapshot formula is better
+calibrated.
+\item \textbf{Heavy tails.} Using the empirical error law gives narrower intervals but 83\,\% coverage:
+the largest errors cluster in a few knee cells (see the extreme value analysis), so a Gaussian
+$\sigma$ fitted on all errors is the safer choice for intervals.
+\item \textbf{Limits.} Landmarks are placed on the true interpolated SoH (as in the Wiener study);
+in use, the origin is a check-up. The forecast becomes optimistic beyond 1{,}000 EFC, which a
+horizon-dependent mean correction could fix.
+\end{itemize}
+
+\paragraph{How to run} (repository root, \tx{train.parquet} at the root):
+\begin{verbatim}
+python -m src.rul.hybrid folds --models DIR
+for k in 0 1 2 3 4; do
+  python -m src.soh_hybrid.train --exclude DIR/fold$k.txt --out DIR/model_f$k
+done
+python -m src.rul.hybrid predict --models DIR
+python -m src.rul.hybrid evaluate
+\end{verbatim}
+
+\appendix
+\section{The team's note}\label{app:note}
+\begin{center}
+\includegraphics[width=0.6\linewidth]{IMG_1663_confidence_note.jpg}
+\end{center}
+\end{document}

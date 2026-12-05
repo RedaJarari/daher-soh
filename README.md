@@ -63,3 +63,9 @@ predictions. Results and figures: [`docs/rul_estimator.md`](docs/rul_estimator.m
 ```bash
 python -m src.rul.run_rul
 ```
+
+## RUL with confidence (LightGBM + Brownian uncertainty)
+
+The SoH forecast becomes a remaining-useful-life estimator with a survival curve and confidence
+bounds: median error 43 EFC (best Wiener model: 151), 90 % intervals covering 95 %.
+Summary: [`docs/rul_hybrid.md`](docs/rul_hybrid.md); mathematics: [`docs/rul_hybrid.pdf`](docs/rul_hybrid.pdf).
