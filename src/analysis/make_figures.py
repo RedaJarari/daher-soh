@@ -167,6 +167,87 @@ def fig_forecasts(model_dir, cells_file, d):
     save(fig, "04_forecast_examples.png")
 
 
+RAMP = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96"]  # early -> late origin
+
+
+def predict_cells(model_dir, cells_file, d, step=8):
+    """Forecasts of a hold-out model on its held-out cells, from every origin."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from src.soh_hybrid.model import Model
+    m = Model.__new__(Model)
+    _load_any(m, model_dir)
+    held = cells_file.read_text().split()
+    out = {}
+    for c, x in d[d.cell_id.isin(held)].sort_values(["cell_id", "point_index"]).groupby("cell_id"):
+        efc, soh = x.EFC.to_numpy(), x.soh_pct.to_numpy()
+        cu = x.drop_duplicates("EFC_last_cu")[["EFC_last_cu", "soh_last_cu"]].to_numpy()
+        fc, err = [], []
+        for o in range(0, len(x), step):
+            t = np.arange(o + 8, len(x), 8)
+            t = t[efc[t] > efc[o]]
+            if t.size:
+                p = m.predict(x.iloc[:o + 1], efc[t])
+                fc.append((o, efc[t], p))
+                err.append(np.abs(p - soh[t]))
+        out[c] = dict(efc=efc, soh=soh, cu=cu, fc=fc, dom=x.domain_id.iloc[0][7:10],
+                      mae=float(np.mean(np.concatenate(err))) if err else np.nan)
+    return out
+
+
+def draw_cell(ax, r, n_origins=5, legend=False, small=False):
+    efc, soh, fc = r["efc"], r["soh"], r["fc"]
+    ax.plot(efc, soh, color=INK, linewidth=1.2 if small else 1.8, label="True SoH (interpolated)", zorder=3)
+    ax.plot(r["cu"][:, 0], r["cu"][:, 1], linestyle="none", marker="o", markersize=3 if small else 6,
+            color=INK, label="Check-ups (measured)", zorder=4)
+    picks = np.unique(np.linspace(0, len(fc) - 1, min(n_origins, len(fc))).astype(int))
+    for j, i in enumerate(picks):
+        o, te, p = fc[i]
+        col = RAMP[int(round(j * (len(RAMP) - 1) / max(len(picks) - 1, 1)))] if len(picks) <= len(RAMP) \
+            else matplotlib.colors.LinearSegmentedColormap.from_list("r", RAMP)(j / (len(picks) - 1))
+        ax.plot(np.r_[efc[o], te], np.r_[soh[o], p], color=col, linewidth=1.1 if small else 1.8,
+                label=f"Forecast from EFC {efc[o]:.0f}" if legend else None, zorder=2)
+        ax.plot(efc[o], soh[o], marker="o", markersize=3 if small else 6, color=col,
+                markeredgecolor="white", zorder=5)
+    if legend:
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=8)
+
+
+def fig_predictions(res):
+    """All held-out cells (small multiples) + one large figure per cell."""
+    order = sorted(res, key=lambda c: res[c]["mae"])
+    ncol = 6
+    nrow = int(np.ceil(len(order) / ncol))
+    fig, axes = plt.subplots(nrow, ncol, figsize=(3.1 * ncol, 2.5 * nrow))
+    for ax, c in zip(axes.flat, order):
+        draw_cell(ax, res[c], small=True)
+        ax.set_title(f"{c[5:11]} ({res[c]['dom']}) · MAE {res[c]['mae']:.2f}", fontsize=9)
+        ax.tick_params(labelsize=7)
+    for ax in list(axes.flat)[len(order):]:
+        ax.axis("off")
+    for ax in axes[:, 0]:
+        ax.set_ylabel("SoH (%)", fontsize=8)
+    for ax in axes[-1, :]:
+        ax.set_xlabel("EFC", fontsize=8)
+    fig.suptitle(f"Forecasts on {len(order)} held-out cells (model never saw them), sorted from best "
+                 "to worst. Black: true SoH and check-ups; blue: forecasts from 5 origins, "
+                 "light = early, dark = late",
+                 x=0.01, ha="left", fontsize=11, color=INK, y=1.0)
+    fig.tight_layout(rect=(0, 0, 1, 0.98))
+    save(fig, "10_predictions_all_heldout.png")
+    sub = OUT / "predictions"
+    for k, c in enumerate(order):
+        fig, ax = plt.subplots(figsize=(9, 4.2))
+        draw_cell(ax, res[c], n_origins=5, legend=True)
+        ax.set_xlabel("EFC (equivalent full cycles)")
+        ax.set_ylabel("SoH (%)")
+        ax.set_title(f"Cell {c[5:11]} (domain {res[c]['dom']}): held-out MAE {res[c]['mae']:.2f} pts")
+        sub.mkdir(parents=True, exist_ok=True)
+        fig.savefig(sub / f"{k + 1:02d}_cell_{c[5:11]}.png")
+        plt.close(fig)
+    print("wrote", len(order), "per-cell figures in", sub)
+
+
 def _load_any(m, model_dir):
     """Load a Model from any folder (not only models/<variant>)."""
     import lightgbm as lgb
@@ -308,8 +389,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--holdout-model", type=Path)
     parser.add_argument("--holdout-cells", type=Path)
+    parser.add_argument("--only-predictions", action="store_true")
     args = parser.parse_args()
     d = read_train()
+    if args.holdout_model and args.holdout_cells:
+        fig_predictions(predict_cells(args.holdout_model, args.holdout_cells, d))
+    if args.only_predictions:
+        return
     fig_model_comparison()
     fig_selection_path()
     fig_grid()

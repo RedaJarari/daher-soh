@@ -126,8 +126,9 @@ The reference-curve neighbours never include the cell itself during training.
 | ![](figures/07_evt_weibull_end_of_life.png) | End of life: Kaplan-Meier vs Weibull, and Weibull probability plot |
 | ![](figures/08_evt_backtest.png) | Out-of-sample backtest: predicted vs observed rare-event frequencies |
 | ![](figures/09_grid_search.png) | Grid search over leaves × minimum leaf size |
+| ![](figures/10_predictions_all_heldout.png) | SoH vs EFC on all 27 held-out cells, sorted best to worst: true SoH, check-ups, forecasts from 5 origins (light = early, dark = late). One large figure per cell in `figures/predictions/` |
 
-Figures 3 and 4 use a model trained without the 27 plotted cells (fold 0).
+Figures 3, 4 and 10 use a model trained without the 27 plotted cells (fold 0); figure 10 uses the final settings.
 
 ## How to run (from the repo root)
 
