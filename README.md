@@ -53,4 +53,13 @@ and how to retrain: [`docs/soh_hybrid.md`](docs/soh_hybrid.md). Experiment logs:
 
 ```bash
 python -m src.soh_hybrid.train   # retrain (needs train.parquet at the root)
+## RUL estimator (Wiener process)
+
+Remaining useful life to SoH 80 % with a Wiener degradation process (inverse Gaussian first
+passage time): the team's script plus three improved estimators, evaluated on 378 landmark
+predictions. Results and figures: [`docs/rul_estimator.md`](docs/rul_estimator.md); mathematics:
+[`docs/rul_estimator.pdf`](docs/rul_estimator.pdf).
+
+```bash
+python -m src.rul.run_rul
 ```
