@@ -36,3 +36,14 @@ Daher Data Challenge, 4–6 Dec 2026.
 The repo root is the submission: `submission.py` (imports our code from `src/`) + `requirements.txt`,
 the only dependency file. Keep it lean: wheels must exist for Python 3.14.
 At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.
+
+## Model: soh_hybrid (LightGBM + reference curves)
+
+Root `submission.py` serves `models/soh_hybrid` (set `VARIANT` to switch). CV macro MAE
+**2.64** (GRU baseline 4.70). Method, results, rare-event analysis (extreme value theory)
+and how to retrain: [`docs/soh_hybrid.md`](docs/soh_hybrid.md). Experiment logs:
+[`experiments/soh_hybrid/`](experiments/soh_hybrid/).
+
+```bash
+python -m src.soh_hybrid.train   # retrain (needs train.parquet at the root)
+```

@@ -1,0 +1,26 @@
+base                                     macro 2.810 | b34 2.580 d18 3.769 e30 4.874
+    vs base +0.000 (se 0.000), 98s
+leaves15                                 macro 2.828 | b34 2.581 d18 4.491 e30 4.667
+    vs base +0.018 (se 0.042), 106s
+leaves63                                 macro 2.840 | b34 2.600 d18 4.138 e30 4.823
+    vs base +0.031 (se 0.043), 185s
+min_leaf100                              macro 2.803 | b34 2.545 d18 4.089 e30 5.002
+    vs base -0.006 (se 0.025), 167s
+min_leaf10                               macro 2.744 | b34 2.518 d18 3.922 e30 4.628
+    vs base -0.066 (se 0.028), 152s
+ff0.4                                    macro 2.895 | b34 2.638 d18 3.897 e30 5.242
+    vs base +0.085 (se 0.049), 184s
+lr.04 n600                               macro 2.766 | b34 2.541 d18 4.025 e30 4.598
+    vs base -0.044 (se 0.033), 316s
+n150                                     macro 2.751 | b34 2.562 d18 3.651 e30 4.383
+    vs base -0.059 (se 0.027), 80s
+huber3                                   macro 2.867 | b34 2.638 d18 4.364 e30 4.604
+    vs base +0.057 (se 0.064), 93s
+l2reg10                                  macro 2.807 | b34 2.569 d18 3.815 e30 4.944
+    vs base -0.002 (se 0.024), 156s
+cap4000                                  macro 2.769 | b34 2.534 d18 4.234 e30 4.594
+    vs base -0.040 (se 0.056), 356s
+max_bin255                               macro 2.838 | b34 2.576 d18 4.799 e30 4.671
+    vs base +0.028 (se 0.066), 163s
+
+[exited with code 0]

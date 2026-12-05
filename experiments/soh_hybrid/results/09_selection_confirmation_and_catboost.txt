@@ -1,0 +1,17 @@
+== confirmation on fresh seeds 3,4,5 (tuned LightGBM)
+LGB original 69 features                 macro 2.706 | b34 2.496 d18 3.751 e30 4.498
+LGB selected groups                      macro 2.640 | b34 2.489 d18 3.682 e30 3.749
+    selected - original: -0.066 (se 0.053)
+== CatBoost vs LightGBM, selected features, 1 seed
+LGB selected, 1 seed                     macro 2.671 | b34 2.514 d18 3.740 e30 3.829
+CAT depth6 lr.08 1000it                  macro 2.831 | b34 2.652 d18 3.935 e30 4.225
+    CAT - LGB: +0.160 (se 0.057)
+    579s
+CAT depth8 lr.08 1000it                  macro 2.928 | b34 2.738 d18 3.633 e30 4.687
+    CAT - LGB: +0.257 (se 0.074)
+    333s
+CAT depth6 lr.04 2000it                  macro 2.808 | b34 2.639 d18 3.866 e30 4.111
+    CAT - LGB: +0.137 (se 0.052)
+    313s
+
+[exited with code 0]

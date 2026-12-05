@@ -1,0 +1,14 @@
+base x3                                  macro 2.752 | b34 2.526 d18 3.859 e30 4.680
+    vs base x3 +0.000 (se 0.000), 181s
+min10                                    macro 2.729 | b34 2.492 d18 3.813 e30 4.803
+    vs base x3 -0.023 (se 0.015), 160s
+n150                                     macro 2.716 | b34 2.524 d18 3.793 e30 4.282
+    vs base x3 -0.036 (se 0.021), 81s
+min10 n150                               macro 2.706 | b34 2.492 d18 3.725 e30 4.564
+    vs base x3 -0.045 (se 0.026), 81s
+min10 lr.04 n300                         macro 2.693 | b34 2.481 d18 3.862 e30 4.425
+    vs base x3 -0.059 (se 0.029), 154s
+min5 n150                                macro 2.706 | b34 2.483 d18 3.793 e30 4.619
+    vs base x3 -0.046 (se 0.027), 81s
+
+[exited with code 0]

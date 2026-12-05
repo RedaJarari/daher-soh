@@ -8,5 +8,6 @@ pyarrow
 scipy
 scikit-learn
 xgboost
+lightgbm==4.5.0
 torch
 matplotlib

@@ -1,0 +1,17 @@
+R = {}
+def run(tag, **kw):
+    t0 = time.time(); R[tag] = cv(tag, **kw)
+    d = R[tag] - R["base"]; print(f"    vs base {d.mean():+.3f} (se {d.std() / len(d) ** .5:.3f}), {time.time() - t0:.0f}s", flush=True)
+    pd.to_pickle(R, S + "/tune1.pkl")
+run("base")
+run("leaves15", params=dict(num_leaves=15))
+run("leaves63", params=dict(num_leaves=63))
+run("min_leaf100", params=dict(min_data_in_leaf=100))
+run("min_leaf10", params=dict(min_data_in_leaf=10))
+run("ff0.4", params=dict(feature_fraction=0.4))
+run("lr.04 n600", params=dict(learning_rate=0.04, n_estimators=600))
+run("n150", params=dict(n_estimators=150))
+run("huber3", params=dict(objective="huber", alpha=3.0))
+run("l2reg10", params=dict(lambda_l2=10.0))
+run("cap4000", cap=4000)
+run("max_bin255", params=dict(max_bin=255))

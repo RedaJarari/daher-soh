@@ -1,0 +1,11 @@
+R = {}; sd = (0, 1, 2)
+def run(tag, **kw):
+    t0 = time.time(); R[tag] = cv(tag, seeds=sd, **kw)
+    d = R[tag] - R["base x3"]; print(f"    vs base x3 {d.mean():+.3f} (se {d.std() / len(d) ** .5:.3f}), {time.time() - t0:.0f}s", flush=True)
+    pd.to_pickle(R, S + "/tune2.pkl")
+run("base x3")
+run("min10", params=dict(min_data_in_leaf=10))
+run("n150", params=dict(n_estimators=150))
+run("min10 n150", params=dict(min_data_in_leaf=10, n_estimators=150))
+run("min10 lr.04 n300", params=dict(min_data_in_leaf=10, learning_rate=0.04, n_estimators=300))
+run("min5 n150", params=dict(min_data_in_leaf=5, n_estimators=150))

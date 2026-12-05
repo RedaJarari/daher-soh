@@ -1,0 +1,2 @@
+provided GRU, provided weights (in-sample) macro 4.222
+provided GRU, retrained per fold, 5-fold CV  macro 4.700 | b34 4.540 d18 5.604 e30 6.001

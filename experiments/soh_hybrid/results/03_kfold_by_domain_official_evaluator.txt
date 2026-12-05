@@ -1,0 +1,26 @@
+16 cellules, 23581 paires, 69 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_b34/sub_clean
+== held-out b34 / clean
+MAE macro cellule : 6.69479 points
+Temps total de prédiction : 237.41 s
+16 cellules, 23581 paires, 71 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_b34/sub_hint
+== held-out b34 / hint
+MAE macro cellule : 6.39942 points
+Temps total de prédiction : 240.23 s
+125 cellules, 156034 paires, 69 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_d18/sub_clean
+== held-out d18 / clean
+MAE macro cellule : 4.79384 points
+Temps total de prédiction : 6.23 s
+125 cellules, 156034 paires, 71 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_d18/sub_hint
+== held-out d18 / hint
+MAE macro cellule : 4.54285 points
+Temps total de prédiction : 12.19 s
+121 cellules, 150453 paires, 69 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_e30/sub_clean
+== held-out e30 / clean
+MAE macro cellule : 5.61800 points
+Temps total de prédiction : 35.18 s
+121 cellules, 150453 paires, 71 caractéristiques -> /tmp/claude-1000/-home-chlihi-data-battle-2026-data-challenge-daher/d921f226-442f-4cd3-99ee-18d54b4b023a/scratchpad/dom_e30/sub_hint
+== held-out e30 / hint
+MAE macro cellule : 4.79119 points
+Temps total de prédiction : 20.92 s
+
+[exited with code 0]

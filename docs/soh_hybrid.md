@@ -1,0 +1,106 @@
+# soh_hybrid: SoH forecaster (LightGBM + reference curves)
+
+Scores are **macro-cell MAE in SoH points** (lower is better), measured with a
+**5-fold cross-validation by cell** (each cell entirely in train or in test,
+folds stratified by domain) unless stated otherwise.
+
+## Results at a glance
+
+| Model | Macro MAE |
+|---|---|
+| Provided `mean_rate` baseline | 26.49 |
+| Hold the last check-up value | 11.07 |
+| Provided GRU, retrained per fold | 4.70 |
+| soh_hybrid, first version (69 features) | 2.81 |
+| + hyper-parameter tuning (3 seeds) | 2.69 |
+| + feature-group selection (63 features, fresh seeds) | **2.64** |
+| soh_hybrid_endhint (see below) | 2.45 (before selection) |
+
+Official evaluator on 27 held-out cells (fold 0), model trained on the other 104
+with `src/soh_hybrid/train.py`: **2.459** (2.530 before feature selection).
+Prediction time about 45-50 s for those 27 cells on a 4-core laptop.
+
+## Method
+
+Prediction = **SoH at the last check-up − predicted loss** between that check-up and the
+target EFC. The loss is predicted by LightGBM (L1 objective, average of 3 seeds) trained
+on origin/target pairs drawn exactly like the evaluator (stride 8), with every cell
+given the same total weight (matches the macro MAE).
+
+Features (63), all computed from the history up to the origin only:
+
+| Group | Content |
+|---|---|
+| Core | Anchor SoH/EFC, origin EFC and age, EFC since check-up, horizon, target EFC |
+| Check-up history | Number of check-ups, first SoH, total loss, check-up spacing |
+| Fade slopes | Slope over the last 1/2/4 intervals and overall, acceleration |
+| Linear extrapolation | Loss if the fade continued at each slope |
+| Recent usage | Medians over the last 24 rows: duration, current, voltage, temperature, SoC, rest |
+| Ageing drift | Recent duration/current/voltage spread vs early life and vs last check-up |
+| Stress per cycle | Cumulative high-SoC/hot/cold/high-C-rate hours per EFC, days per EFC |
+| Reference curves | Loss estimates from the 5 training cells with the most similar early-life usage |
+| Team physics features | Check-up linear model, SEI/plating stress interactions, thermal sensitivity, coulombic efficiency |
+
+The reference-curve neighbours never include the cell itself during training.
+
+## Experiments (details in `experiments/soh_hybrid/`)
+
+- **Tuning** (results/04, 05): one-at-a-time then combinations. Kept learning rate 0.04,
+  300 trees, 31 leaves, min leaf 10 (−0.06, se 0.03). The model is not very sensitive.
+- **Feature-group selection** (results/07, 09): backward elimination over 14 groups.
+  Removed: whole-life usage medians, square-root (SEI) features, impedance proxies,
+  forward square-root horizon. Confirmed on fresh seeds: −0.066 (se 0.053).
+- **CatBoost** (results/09): worse than LightGBM by 0.14-0.26 (2.5-3.5 se) and 5-10× slower.
+- **K-fold by domain** (results/03, before selection): held-out b34 6.69, d18 4.79, e30 5.62.
+  On a corpus never seen in training, expect roughly twice the in-domain error.
+- **Error concentration** (results/02): the 12 worst cells (sudden knees) carry 27 % of
+  the error; fold scores range 2.35-3.88.
+
+## The two variants
+
+`submission.py` sets `VARIANT`:
+
+- `soh_hybrid` (default): causal forecaster.
+- `soh_hybrid_endhint`: also uses the largest requested target EFC, which reveals where
+  the test series ends (cells that die early have short series). Lower error, but a real
+  deployment would not know it, and the jury may view it as exploiting the protocol.
+
+## Rare events: extreme value theory (`src/analysis/evt_analysis.py`, results/08)
+
+90 % confidence intervals by bootstrap over cells.
+
+1. **End of life (SoH ≤ 80 %)**: censored Weibull (EVT limit law for minima).
+   k = 1.16 [1.07, 1.29]; B10 life 104 EFC [82, 135]; B1 life 14 EFC [9, 22] (extrapolated).
+2. **Sudden fade between check-ups** (peaks over threshold, GPD): heavy tail,
+   ξ = +0.47 [+0.30, +0.68]. 1 interval in 1,000 fades faster than 87 pts / 100 EFC.
+   A normal model underestimates the probability of rare drops by 7× to more than 1000×.
+3. **Model's optimistic errors** (predicted SoH above truth, CV residuals):
+   ξ = +0.14; P(error > 10 pts) = 3.8 %, P(> 20 pts) ≈ 1 %. 1-in-100 margin 19 pts,
+   1-in-1,000 margin 39 pts. A normal model would put the 15-point risk 12× too low.
+
+## How to run (from the repo root)
+
+```bash
+# train.parquet must be at the repo root
+python -m src.soh_hybrid.train                # -> models/soh_hybrid
+python -m src.soh_hybrid.train --end-hint     # -> models/soh_hybrid_endhint
+python -m src.analysis.evt_analysis --residuals experiments/soh_hybrid/results/cv_residuals_sample.csv
+```
+
+Validation with the official evaluator: put the held-out cells' rows in `DIR/test.parquet`
+(with `schema.json`), train with `--exclude cells.txt --out models/check`, set
+`VARIANT = "check"`, then:
+
+```bash
+python evaluate_future_soh.py --data-dir DIR -- python evaluate_future_soh.py --worker submission.py
+```
+
+pandas/pyarrow 19 cannot read `train.parquet` ("Repetition level histogram size mismatch");
+the training script falls back to polars.
+
+## Limits
+
+- Error is dominated by a few cells with sudden knees; EVT part 2 shows why.
+- Feature selection and scoring used the same folds, so 2.64 is slightly optimistic.
+- The full `evaluate_submissions.py` run (venv + pip install on Python 3.14) was not done;
+  `lightgbm==4.5.0` ships a `py3-none` wheel, so it installs on 3.14.

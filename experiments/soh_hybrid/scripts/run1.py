@@ -1,0 +1,8 @@
+for col in ["kd", "kt", "k1", "ks", "kabs"]: knn_only(col)
+knn_only("kt", lodo=True)
+t0 = time.time(); cv("gbdt no knn", knn=False); print(round(time.time() - t0), "s", flush=True)
+cv("gbdt + knn")
+cv("gbdt + knn, residual on kt", resid="kt")
+cv("gbdt no knn LODO", knn=False, lodo=True)
+cv("gbdt + knn LODO", lodo=True)
+cv("gbdt + knn resid kt LODO", resid="kt", lodo=True)

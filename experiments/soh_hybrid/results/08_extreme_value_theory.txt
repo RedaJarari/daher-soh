@@ -1,0 +1,45 @@
+  e = e.groupby("cell_id", group_keys=False).apply(lambda g: g.sample(min(len(g), 400), random_state=0))
+PART 1 - END OF LIFE (SoH <= 80 %)
+  cells: 131, reached 80 %: 126, censored: 5
+  Weibull shape k = 1.16 [1.07, 1.29], scale = 721 EFC
+  AIC Weibull 1897.7 vs log-normal 1899.8 (lower is better)
+  B10 life = 104 EFC [82, 135]   (empirical: 9.9% of cells failed by then)
+  B1 life  = 14 EFC [9, 22]   (extrapolated)
+  P(end of life before 100 EFC) = 9.6% [6.9%, 12.4%]
+  hazard rate is increasing (wear-out); k near 1 reflects mixed usage conditions, not one cell type
+
+PART 2 - SUDDEN DEGRADATION BETWEEN CHECK-UPS (POT / GPD)
+  [rate] 1654 intervals, threshold u = 6.40 pts/100 EFC (q90)
+  shape xi by threshold: q85: +0.43, q90: +0.47, q95: +0.39   (xi > 0 = heavy tail)
+  xi = +0.47 [+0.30, +0.68]
+     level  empirical       GPD           GPD 90% CI    normal lognormal
+        20     0.0200    0.0170 [0.0121, 0.0224]    0.0027    0.0060
+        30     0.0097    0.0081 [0.0051, 0.0118]    0.0000    0.0018
+        50     0.0030    0.0030 [0.0014, 0.0052]    0.0000    0.0003
+       100     0.0006    0.0007 [0.0002, 0.0018]    0.0000    0.0000
+  1-in-100 level: 26.8 pts/100 EFC
+  1-in-1000 level: 86.8 pts/100 EFC
+
+  [accel] 1430 intervals, threshold u = 2.31 x past rate (q90)
+  shape xi by threshold: q85: +0.49, q90: +0.35, q95: +0.20   (xi > 0 = heavy tail)
+  xi = +0.35 [+0.18, +0.58]
+     level  empirical       GPD           GPD 90% CI    normal lognormal
+         3     0.0811    0.0819 [0.0659, 0.0994]    0.2899    0.0544
+         5     0.0469    0.0491 [0.0350, 0.0621]    0.1075    0.0129
+        10     0.0196    0.0184 [0.0118, 0.0246]    0.0016    0.0010
+        20     0.0063    0.0049 [0.0026, 0.0072]    0.0000    0.0000
+  1-in-100 level: 14.1 x past rate
+  1-in-1000 level: 40.2 x past rate
+
+PART 3 - TAIL OF THE FORECASTER'S OPTIMISTIC ERRORS (predicted SoH above truth)
+  [under] 47719 observations, threshold u = 4.53 pts (q90)
+  shape xi by threshold: q85: +0.17, q90: +0.14, q95: +0.13   (xi > 0 = heavy tail)
+  xi = +0.14 [-0.03, +0.27]
+     level  empirical       GPD           GPD 90% CI    normal lognormal
+         5     0.0916    0.0916 [0.0764, 0.1000]    0.1697    0.1772
+        10     0.0378    0.0382 [0.0282, 0.0509]    0.0243    0.0934
+        15     0.0170    0.0175 [0.0105, 0.0264]    0.0014    0.0605
+        20     0.0102    0.0087 [0.0037, 0.0145]    0.0000    0.0432
+  1-in-100 level: 19.0 pts
+  1-in-1000 level: 38.8 pts
+

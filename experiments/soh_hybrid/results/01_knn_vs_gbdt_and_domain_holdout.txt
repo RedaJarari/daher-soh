@@ -1,0 +1,16 @@
+[exited with code 0]
+knn only [kd]                            macro 8.860 | b34 8.722 d18 5.466 e30 12.488
+knn only [kt]                            macro 6.797 | b34 6.227 d18 7.213 e30 13.102
+knn only [k1]                            macro 5.737 | b34 5.440 d18 6.611 e30 8.630
+knn only [ks]                            macro 7.085 | b34 6.890 d18 5.529 e30 10.261
+knn only [kabs]                          macro 11.444 | b34 11.084 d18 6.914 e30 18.304
+knn only [kt] LODO                       macro 11.174 | d18 7.702 e30 13.257
+gbdt no knn                              macro 2.816 | b34 2.598 d18 3.456 e30 4.945
+96 s
+gbdt + knn                               macro 2.810 | b34 2.580 d18 3.769 e30 4.874
+gbdt + knn, residual on kt               macro 3.048 | b34 2.764 d18 4.614 e30 5.382
+gbdt no knn LODO                         macro 6.318 | d18 5.120 e30 7.037
+gbdt + knn LODO                          macro 5.239 | d18 4.996 e30 5.384
+gbdt + knn resid kt LODO                 macro 7.616 | d18 6.258 e30 8.431
+
+[exited with code 0]

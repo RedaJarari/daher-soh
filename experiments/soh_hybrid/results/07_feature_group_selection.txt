@@ -1,0 +1,135 @@
+  14 groups                              macro 2.735 | b34 2.510 d18 3.928 e30 4.608
+START all 14 groups: 2.735
+  13 groups                              macro 2.728 | b34 2.519 d18 3.875 e30 4.442
+  13 groups                              macro 2.721 | b34 2.497 d18 3.979 e30 4.540
+  13 groups                              macro 2.712 | b34 2.501 d18 3.786 e30 4.496
+  13 groups                              macro 2.723 | b34 2.530 d18 4.010 e30 4.174
+  13 groups                              macro 2.749 | b34 2.535 d18 4.074 e30 4.416
+  13 groups                              macro 2.740 | b34 2.509 d18 3.997 e30 4.642
+  13 groups                              macro 2.763 | b34 2.526 d18 3.995 e30 4.746
+  13 groups                              macro 2.738 | b34 2.547 d18 3.873 e30 4.263
+  13 groups                              macro 2.842 | b34 2.653 d18 3.623 e30 4.546
+  13 groups                              macro 2.762 | b34 2.521 d18 4.116 e30 4.727
+  13 groups                              macro 2.755 | b34 2.540 d18 3.873 e30 4.557
+  13 groups                              macro 2.732 | b34 2.526 d18 3.961 e30 4.367
+  13 groups                              macro 2.663 | b34 2.505 d18 3.732 e30 3.843
+  13 groups                              macro 2.717 | b34 2.506 d18 3.951 e30 4.403
+pass summary (delta when the group is removed; negative = better without it):
+    drop usage_life     -0.072 (se 0.052)
+    drop U_sqrt         -0.023 (se 0.019)
+    drop usage_recent   -0.018 (se 0.024)
+    drop U_impedance    -0.014 (se 0.023)
+    drop U_stress       -0.012 (se 0.024)
+    drop U_cu           -0.008 (se 0.018)
+    drop stress         -0.003 (se 0.024)
+    drop drift          +0.003 (se 0.025)
+    drop cu_meta        +0.005 (se 0.020)
+    drop U_thermal      +0.014 (se 0.021)
+    drop sqrt_target    +0.020 (se 0.020)
+    drop lin_extrap     +0.027 (se 0.027)
+    drop cu_slopes      +0.028 (se 0.023)
+    drop knn            +0.107 (se 0.084)
+==> DROP usage_life: 2.663, remaining ['U_cu', 'U_impedance', 'U_sqrt', 'U_stress', 'U_thermal', 'cu_meta', 'cu_slopes', 'drift', 'knn', 'lin_extrap', 'sqrt_target', 'stress', 'usage_recent']
+  12 groups                              macro 2.673 | b34 2.521 d18 3.840 e30 3.716
+  12 groups                              macro 2.664 | b34 2.507 d18 3.709 e30 3.841
+  12 groups                              macro 2.671 | b34 2.501 d18 3.895 e30 3.892
+  12 groups                              macro 2.669 | b34 2.506 d18 3.789 e30 3.865
+  12 groups                              macro 2.656 | b34 2.500 d18 3.780 e30 3.776
+  12 groups                              macro 2.670 | b34 2.492 d18 3.911 e30 3.967
+  12 groups                              macro 2.668 | b34 2.515 d18 3.758 e30 3.778
+  12 groups                              macro 2.693 | b34 2.541 d18 3.776 e30 3.793
+  12 groups                              macro 2.815 | b34 2.669 d18 3.597 e30 4.019
+  12 groups                              macro 2.688 | b34 2.535 d18 3.741 e30 3.817
+  12 groups                              macro 2.638 | b34 2.493 d18 3.686 e30 3.677
+  12 groups                              macro 2.672 | b34 2.511 d18 3.807 e30 3.846
+  12 groups                              macro 2.687 | b34 2.524 d18 3.824 e30 3.877
+pass summary (delta when the group is removed; negative = better without it):
+    drop sqrt_target    -0.025 (se 0.015)
+    drop U_thermal      -0.007 (se 0.015)
+    drop U_impedance    +0.001 (se 0.027)
+    drop cu_slopes      +0.005 (se 0.019)
+    drop U_stress       +0.006 (se 0.016)
+    drop cu_meta        +0.007 (se 0.021)
+    drop U_sqrt         +0.008 (se 0.018)
+    drop stress         +0.009 (se 0.017)
+    drop U_cu           +0.009 (se 0.019)
+    drop usage_recent   +0.024 (se 0.027)
+    drop lin_extrap     +0.025 (se 0.025)
+    drop drift          +0.030 (se 0.019)
+    drop knn            +0.151 (se 0.085)
+==> DROP sqrt_target: 2.638, remaining ['U_cu', 'U_impedance', 'U_sqrt', 'U_stress', 'U_thermal', 'cu_meta', 'cu_slopes', 'drift', 'knn', 'lin_extrap', 'stress', 'usage_recent']
+  11 groups                              macro 2.691 | b34 2.529 d18 3.671 e30 3.972
+  11 groups                              macro 2.642 | b34 2.488 d18 3.741 e30 3.751
+  11 groups                              macro 2.661 | b34 2.506 d18 3.687 e30 3.834
+  11 groups                              macro 2.677 | b34 2.511 d18 3.769 e30 3.934
+  11 groups                              macro 2.686 | b34 2.525 d18 3.788 e30 3.874
+  11 groups                              macro 2.643 | b34 2.465 d18 3.796 e30 3.989
+  11 groups                              macro 2.715 | b34 2.535 d18 3.808 e30 4.134
+  11 groups                              macro 2.691 | b34 2.534 d18 3.903 e30 3.770
+  11 groups                              macro 2.820 | b34 2.685 d18 3.536 e30 3.950
+  11 groups                              macro 2.708 | b34 2.519 d18 3.737 e30 4.258
+  11 groups                              macro 2.688 | b34 2.505 d18 3.840 e30 4.092
+  11 groups                              macro 2.704 | b34 2.545 d18 3.900 e30 3.813
+pass summary (delta when the group is removed; negative = better without it):
+    drop U_impedance    +0.004 (se 0.027)
+    drop cu_meta        +0.004 (se 0.019)
+    drop U_sqrt         +0.023 (se 0.018)
+    drop U_stress       +0.038 (se 0.019)
+    drop U_thermal      +0.047 (se 0.019)
+    drop stress         +0.049 (se 0.024)
+    drop drift          +0.053 (se 0.020)
+    drop U_cu           +0.053 (se 0.021)
+    drop usage_recent   +0.066 (se 0.031)
+    drop lin_extrap     +0.069 (se 0.035)
+    drop cu_slopes      +0.077 (se 0.024)
+    drop knn            +0.182 (se 0.087)
+==> DROP U_impedance: 2.642, remaining ['U_cu', 'U_sqrt', 'U_stress', 'U_thermal', 'cu_meta', 'cu_slopes', 'drift', 'knn', 'lin_extrap', 'stress', 'usage_recent']
+  10 groups                              macro 2.635 | b34 2.466 d18 3.786 e30 3.888
+  10 groups                              macro 2.635 | b34 2.480 d18 3.820 e30 3.705
+  10 groups                              macro 2.658 | b34 2.502 d18 3.792 e30 3.771
+  10 groups                              macro 2.691 | b34 2.534 d18 3.836 e30 3.802
+  10 groups                              macro 2.658 | b34 2.482 d18 3.843 e30 3.973
+  10 groups                              macro 2.657 | b34 2.497 d18 3.760 e30 3.836
+  10 groups                              macro 2.694 | b34 2.537 d18 3.721 e30 3.883
+  10 groups                              macro 2.770 | b34 2.625 d18 3.593 e30 3.939
+  10 groups                              macro 2.675 | b34 2.504 d18 3.774 e30 3.976
+  10 groups                              macro 2.675 | b34 2.503 d18 3.897 e30 3.920
+  10 groups                              macro 2.839 | b34 2.684 d18 3.893 e30 3.992
+pass summary (delta when the group is removed; negative = better without it):
+    drop U_sqrt         -0.008 (se 0.013)
+    drop U_cu           -0.007 (se 0.017)
+    drop cu_slopes      +0.015 (se 0.017)
+    drop U_stress       +0.016 (se 0.021)
+    drop cu_meta        +0.016 (se 0.026)
+    drop lin_extrap     +0.033 (se 0.027)
+    drop stress         +0.033 (se 0.022)
+    drop U_thermal      +0.049 (se 0.018)
+    drop drift          +0.052 (se 0.018)
+    drop knn            +0.128 (se 0.083)
+    drop usage_recent   +0.197 (se 0.038)
+==> DROP U_sqrt: 2.635, remaining ['U_cu', 'U_stress', 'U_thermal', 'cu_meta', 'cu_slopes', 'drift', 'knn', 'lin_extrap', 'stress', 'usage_recent']
+  9 groups                               macro 2.682 | b34 2.508 d18 3.848 e30 3.985
+  9 groups                               macro 2.661 | b34 2.508 d18 3.738 e30 3.773
+  9 groups                               macro 2.679 | b34 2.506 d18 3.816 e30 3.991
+  9 groups                               macro 2.641 | b34 2.465 d18 3.833 e30 3.948
+  9 groups                               macro 2.651 | b34 2.486 d18 3.788 e30 3.877
+  9 groups                               macro 2.694 | b34 2.520 d18 3.833 e30 4.014
+  9 groups                               macro 2.799 | b34 2.647 d18 3.697 e30 4.001
+  9 groups                               macro 2.671 | b34 2.494 d18 4.028 e30 3.900
+  9 groups                               macro 2.658 | b34 2.499 d18 3.740 e30 3.836
+  9 groups                               macro 2.828 | b34 2.672 d18 3.837 e30 4.016
+pass summary (delta when the group is removed; negative = better without it):
+    drop cu_meta        +0.006 (se 0.024)
+    drop cu_slopes      +0.017 (se 0.016)
+    drop stress         +0.024 (se 0.018)
+    drop U_stress       +0.026 (se 0.016)
+    drop lin_extrap     +0.037 (se 0.028)
+    drop U_thermal      +0.045 (se 0.021)
+    drop U_cu           +0.048 (se 0.021)
+    drop drift          +0.060 (se 0.019)
+    drop knn            +0.164 (se 0.081)
+    drop usage_recent   +0.194 (se 0.041)
+FINAL groups: ['U_cu', 'U_stress', 'U_thermal', 'cu_meta', 'cu_slopes', 'drift', 'knn', 'lin_extrap', 'stress', 'usage_recent'] 2.635
+path: [('all groups', 2.735), ('drop usage_life', 2.663), ('drop sqrt_target', 2.638), ('drop U_impedance', 2.642), ('drop U_sqrt', 2.635)]
+
+[exited with code 0]
