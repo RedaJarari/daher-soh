@@ -49,7 +49,11 @@ The reference-curve neighbours never include the cell itself during training.
 ## Experiments (details in `experiments/soh_hybrid/`)
 
 - **Tuning** (results/04, 05): one-at-a-time then combinations. Kept learning rate 0.04,
-  300 trees, 31 leaves, min leaf 10 (−0.06, se 0.03). The model is not very sensitive.
+  300 trees, 31 leaves (−0.06, se 0.03); min leaf set to 20 by the grid search. The model is not very sensitive.
+- **Grid search** (results/10): 3 × 4 grid (leaves 15/31/63 × min leaf 5/10/20/40),
+  5 folds × 3 seeds = 180 fits. Best average: 31 leaves, min leaf 20 (2.637); the
+  previous setting (min leaf 10) is 2.640, a difference of 0.003 (se 0.011), so the grid
+  confirms the model is flat around this point. Final models are refitted with the best.
 - **Feature-group selection** (results/07, 09): backward elimination over 14 groups.
   Removed: whole-life usage medians, square-root (SEI) features, impedance proxies,
   forward square-root horizon. Confirmed on fresh seeds: −0.066 (se 0.053).
@@ -121,6 +125,7 @@ The reference-curve neighbours never include the cell itself during training.
 | ![](figures/06_evt_tail_probabilities.png) | Exceedance probabilities on a log scale: observed, EVT, normal |
 | ![](figures/07_evt_weibull_end_of_life.png) | End of life: Kaplan-Meier vs Weibull, and Weibull probability plot |
 | ![](figures/08_evt_backtest.png) | Out-of-sample backtest: predicted vs observed rare-event frequencies |
+| ![](figures/09_grid_search.png) | Grid search over leaves × minimum leaf size |
 
 Figures 3 and 4 use a model trained without the 27 plotted cells (fold 0).
 

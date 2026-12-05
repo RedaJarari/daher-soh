@@ -77,6 +77,32 @@ def fig_selection_path():
     save(fig, "02_feature_selection.png")
 
 
+def fig_grid():
+    leaves, mins = [15, 31, 63], [5, 10, 20, 40]
+    v = np.array([[2.648, 2.655, 2.652, 2.659], [2.644, 2.640, 2.637, 2.639],
+                  [2.665, 2.651, 2.638, 2.643]])
+    fig, ax = plt.subplots(figsize=(5.4, 3.2))
+    from matplotlib.colors import LinearSegmentedColormap
+    cmap = LinearSegmentedColormap.from_list("blue", ["#1757ac", "#84b9f3", "#e8f1fc"])
+    im = ax.imshow(v, cmap=cmap, aspect="auto")
+    for i in range(3):
+        for j in range(4):
+            best = (i, j) == (1, 2)
+            ax.text(j, i, f"{v[i, j]:.3f}" + ("\nchosen" if best else ""), ha="center", va="center",
+                    fontsize=9, color="#ffffff" if v[i, j] < 2.642 else INK,
+                    fontweight="bold" if best else "normal")
+    ax.set_xticks(range(4), mins)
+    ax.set_yticks(range(3), leaves)
+    ax.set_xlabel("Minimum samples per leaf")
+    ax.set_ylabel("Leaves per tree")
+    ax.grid(False)
+    ax.set_title("Grid search: 12 settings × 5 folds × 3 seeds")
+    cb = fig.colorbar(im, ax=ax, shrink=0.85)
+    cb.set_label("Macro MAE (pts)", color=INK2)
+    cb.outline.set_visible(False)
+    save(fig, "09_grid_search.png")
+
+
 def fig_forecasts(model_dir, cells_file, d):
     import sys
     sys.path.insert(0, str(ROOT))
@@ -286,6 +312,7 @@ def main():
     d = read_train()
     fig_model_comparison()
     fig_selection_path()
+    fig_grid()
     if args.holdout_model and args.holdout_cells:
         fig_forecasts(args.holdout_model, args.holdout_cells, d)
     r = intervals(d)

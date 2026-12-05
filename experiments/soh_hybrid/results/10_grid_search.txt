@@ -1,0 +1,26 @@
+leaves=15  min_leaf=5                    macro 2.648 | b34 2.514 d18 3.654 e30 3.585
+leaves=15  min_leaf=10                   macro 2.655 | b34 2.511 d18 3.718 e30 3.669
+leaves=15  min_leaf=20                   macro 2.652 | b34 2.510 d18 3.706 e30 3.643
+leaves=15  min_leaf=40                   macro 2.659 | b34 2.528 d18 3.659 e30 3.559
+leaves=31  min_leaf=5                    macro 2.644 | b34 2.486 d18 3.766 e30 3.779
+leaves=31  min_leaf=10                   macro 2.640 | b34 2.481 d18 3.806 e30 3.771
+leaves=31  min_leaf=20                   macro 2.637 | b34 2.480 d18 3.779 e30 3.747
+leaves=31  min_leaf=40                   macro 2.639 | b34 2.486 d18 3.770 e30 3.724
+leaves=63  min_leaf=5                    macro 2.665 | b34 2.498 d18 3.797 e30 3.909
+leaves=63  min_leaf=10                   macro 2.651 | b34 2.487 d18 3.864 e30 3.809
+leaves=63  min_leaf=20                   macro 2.638 | b34 2.477 d18 3.757 e30 3.826
+leaves=63  min_leaf=40                   macro 2.643 | b34 2.476 d18 3.747 e30 3.895
+
+GRID (12 configs x 5 folds x 3 seeds = 180 fits), macro MAE:
+        0                     
+       5      10     20     40
+15  2.648  2.655  2.652  2.659
+31  2.644  2.640  2.637  2.639
+63  2.665  2.651  2.638  2.643
+  (31, 20): 2.637  vs best +0.000 (se 0.000)
+  (63, 20): 2.638  vs best +0.002 (se 0.018)
+  (31, 40): 2.639  vs best +0.003 (se 0.009)
+  (31, 10): 2.640  vs best +0.003 (se 0.011)
+BEST {'num_leaves': 31, 'min_data_in_leaf': 20, 'learning_rate': 0.04, 'n_estimators': 300} 2.637
+
+[exited with code 0]

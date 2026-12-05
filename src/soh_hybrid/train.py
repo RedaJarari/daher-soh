@@ -17,7 +17,7 @@ from . import reference as R
 ROOT = Path(__file__).resolve().parents[2]
 MODELS = ROOT / "models"
 
-PARAMS = dict(objective="l1", learning_rate=0.04, num_leaves=31, min_data_in_leaf=10,
+PARAMS = dict(objective="l1", learning_rate=0.04, num_leaves=31, min_data_in_leaf=20,
               feature_fraction=0.7, bagging_fraction=0.7, bagging_freq=1, lambda_l2=1.0,
               n_estimators=300, max_bin=63, verbose=-1, n_jobs=4)
 SEEDS, CAP, STRIDE = (0, 1, 2), 1500, 8

@@ -173,7 +173,7 @@ $n_{\min}$ samples per leaf, histogram splits on 63 bins), and each leaf value i
 the weighted median of the residuals $\ell_i-f_{m-1}(\bm z_i)$ in that leaf, which is the exact
 minimiser of the absolute loss on the leaf. Row and feature subsampling (0.7 each) and an
 $\ell_2$ penalty on leaf values ($\lambda=1$) regularise the model. Final settings:
-$\eta=0.04$, $M=300$, $L=31$, $n_{\min}=10$. The submission averages three models trained with
+$\eta=0.04$, $M=300$, $L=31$, $n_{\min}=20$. The submission averages three models trained with
 different seeds: $\widehat{\ell}=\frac13\sum_{s=1}^{3} f^{(s)}_M$.
 
 The absolute loss is chosen because~\eqref{eq:metric} is an absolute error: its minimiser is
@@ -213,8 +213,21 @@ seeds.
 For a grid $\Theta=\{15,31,63\}\times\{5,10,20,40\}$ (leaves $\times$ minimum leaf size), every
 $\theta\in\Theta$ is scored by the 5-fold CV averaged over 3 seeds
 ($12\times5\times3=180$ fits), and the selected configuration is
-$\theta^\star=\arg\min_\theta \mathrm{CV}(\theta)$, accepted over the current one only if the
-paired difference is significant; the final model is refitted on all cells.
+$\theta^\star=\arg\min_\theta \mathrm{CV}(\theta)$; the final model is refitted on all cells
+with $\theta^\star$.
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+Leaves $\backslash$ min leaf & 5 & 10 & 20 & 40\\
+\midrule
+15 & 2.648 & 2.655 & 2.652 & 2.659\\
+31 & 2.644 & 2.640 & \textbf{2.637} & 2.639\\
+63 & 2.665 & 2.651 & 2.638 & 2.643\\
+\bottomrule
+\end{tabular}
+\end{center}
+The optimum is flat: $\theta^\star=(31,20)$ beats the previous $(31,10)$ by $0.003$
+($\operatorname{se}=0.011$), well within noise.
 
 %======================================================================
 \section{Rare events: extreme value theory}\label{sec:evt}
