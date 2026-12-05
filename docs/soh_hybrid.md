@@ -109,6 +109,21 @@ The reference-curve neighbours never include the cell itself during training.
   underestimates the model's largest errors (about 15-20 % at 20 points), so the
   1-in-100 margin of 19 points should be rounded up. A normal model fails every tail level.
 
+## Figures (`docs/figures/`, made by `python -m src.analysis.make_figures`)
+
+| Figure | What it shows |
+|---|---|
+| ![](figures/01_model_comparison.png) | Error of every model, baselines in grey |
+| ![](figures/02_feature_selection.png) | Feature-group elimination path |
+| ![](figures/03_error_by_horizon.png) | Error vs forecast horizon, 27 held-out cells, model vs holding the last check-up |
+| ![](figures/04_forecast_examples.png) | Forecasts from 5 origins on the best, median and worst held-out cells (worst = sudden knee) |
+| ![](figures/05_evt_qq_plots.png) | QQ plots of the GPD fits with 90 % simulation envelopes. The model-error tail bends below the line past 35 points: errors are bounded, so the GPD is conservative there |
+| ![](figures/06_evt_tail_probabilities.png) | Exceedance probabilities on a log scale: observed, EVT, normal |
+| ![](figures/07_evt_weibull_end_of_life.png) | End of life: Kaplan-Meier vs Weibull, and Weibull probability plot |
+| ![](figures/08_evt_backtest.png) | Out-of-sample backtest: predicted vs observed rare-event frequencies |
+
+Figures 3 and 4 use a model trained without the 27 plotted cells (fold 0).
+
 ## How to run (from the repo root)
 
 ```bash
@@ -117,6 +132,7 @@ python -m src.soh_hybrid.train                # -> models/soh_hybrid
 python -m src.soh_hybrid.train --end-hint     # -> models/soh_hybrid_endhint
 python -m src.analysis.evt_analysis --residuals experiments/soh_hybrid/results/cv_residuals_sample.csv
 python -m src.analysis.evt_validation         # goodness of fit + out-of-sample backtest
+python -m src.analysis.make_figures --holdout-model DIR --holdout-cells cells.txt
 ```
 
 Validation with the official evaluator: put the held-out cells' rows in `DIR/test.parquet`
