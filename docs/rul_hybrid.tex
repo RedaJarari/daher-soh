@@ -171,6 +171,24 @@ horizons (heaviest tails) and decreases with the horizon, but never disappears.}
 \label{fig:hist_h}
 \end{figure}
 
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{09_errors_histogram_qq_soh_above_80.png}
+\caption{Same analysis restricted to the 783{,}719 pairs whose \emph{true} SoH at the target is above
+80\,\% (all 131 cells), with the four estimators refitted on that subset.}
+\label{fig:hist80}
+\end{figure}
+
+\paragraph{Restricted to SoH $>80\,\%$} (Figure~\ref{fig:hist80}, \tx{sigma\_linear\_estimators\_soh\_above\_80.json}).
+The errors are smaller ($a=1.5$ to $2.9$ points instead of $2.5$ to $4.7$) and no longer grow with the
+horizon ($b\approx0$, slightly negative for estimators 2 and 4). The tails are still heavy (2.5\,\%
+beyond $\pm4$) but now one-sided: the large errors are \emph{positive} (truth above the forecast, i.e.\
+pessimistic forecasts) and the large optimistic errors have disappeared. This is a selection effect:
+conditioning on the \emph{true} SoH staying above 80\,\% removes, by construction, the cases where the cell
+fell faster than forecast, and keeps at long horizons only the slow-ageing cells. The subset therefore
+describes the error \emph{given that the battery is still healthy}, which is not known at prediction
+time; to build intervals for use, condition instead on a quantity known at the origin (the forecast
+$\widehat s(\Delta e)>80$ or the SoH at the last check-up).
+
 \paragraph{What the plots show.} Figures~\ref{fig:hist} and~\ref{fig:hist_h} confirm the diagnosis: the
 model $e\sim\mathcal N(0,(a+b\Delta e)^2)$ describes the bulk of the errors (QQ curves on the line between
 $-1.5$ and $+1.5$) but not the tails, which are much heavier and asymmetric (larger optimistic errors).

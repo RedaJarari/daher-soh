@@ -38,6 +38,7 @@ quantile regression (4) is the recommended estimator.
 | Figure | Content |
 |---|---|
 | ![](figures_rul_hybrid/05_errors_histogram_qq.png) | Histogram (log scale) and QQ plot of the standardised errors for the 4 estimators of a, b: peaked centre, heavy tails (1.28 % beyond ±4 vs 0.006 % for a Gaussian) |
+| ![](figures_rul_hybrid/09_errors_histogram_qq_soh_above_80.png) | Same as 05, only pairs whose true SoH is above 80 % (783,719 pairs): smaller errors (a = 1.5-2.9, b ≈ 0), tails still heavy (2.5 % beyond ±4) but now mostly positive (pessimistic forecasts). Selection effect: conditioning on the true SoH removes the cells that fell faster than forecast |
 | ![](figures_rul_hybrid/06_errors_by_horizon_histogram_qq.png) | Same by horizon group: tails heaviest at short horizons, never Gaussian |
 | ![](figures_rul_hybrid/07_brownian_marginal_histogram_qq.png) | Brownian model, marginal claim: errors / σ_B(Δe) vs N(0, 1). 86.9 % inside ±1.645, 2.2 % beyond ±4: same heavy tails as the linear σ |
 | ![](figures_rul_hybrid/08_brownian_increments_histogram_qq_acf.png) | Brownian model, path claim: increments along a forecast are not independent (autocorrelation 0.65 at lag 1, 0.22 at lag 10; Brownian: 0). The error is persistent, which is why the first-passage simulation is too pessimistic |
