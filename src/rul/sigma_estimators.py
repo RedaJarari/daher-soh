@@ -9,7 +9,7 @@ total weight (each pair weighs 1 / number of pairs of its cell), like the challe
   3  maximum likelihood   : maximise sum w [-log(a + b De) - e^2 / (2 (a + b De)^2)]
   4  quantile regression  : 90 % quantile of |e| = c + d De (pinball loss), sigma = q90 / 1.645
 Also: coverage of +-1.645 sigma, cell-bootstrap interval of estimator 2, tail heaviness.
-From the repo root: python -m src.rul.sigma_estimators
+From the repo root: python -m src.rul.sigma_estimators   (also draws figures 05 and 06)
 """
 import json
 
@@ -81,5 +81,96 @@ def main():
         indent=1, default=float))
 
 
+# ---------------------------------------------------------------- figures
+def weighted_quantiles(x, w, probs):
+    o = np.argsort(x)
+    cw = np.cumsum(w[o])
+    cw = (cw - 0.5 * w[o]) / cw[-1]
+    return np.interp(probs, cw, x[o])
+
+
+def figures():
+    """05: histogram of standardised errors (log scale) + QQ plot for the 4 estimators.
+    06: raw errors by horizon group, histogram vs Gaussian with the same RMS + QQ plot."""
+    from scipy import stats
+    from .hybrid_figures import FIG, save
+    from .run_rul import AQUA, AXIS, BLUE, INK, INK2, ORANGE, YELLOW, plt
+    r = pd.read_parquet(EXP / "cv_residuals.parquet")
+    w = (1.0 / r.groupby("cell").err.transform("size")).to_numpy()
+    h, e = r.h.to_numpy(), r.err.to_numpy()
+    est = json.loads((EXP / "sigma_linear_estimators.json").read_text())["estimators"]
+    cols = {"1_moments_on_bins": YELLOW, "2_abs_error_regression": AQUA, "3_maximum_likelihood": ORANGE,
+            "4_quantile_regression": BLUE}
+    labels = {"1_moments_on_bins": "1. moments on bins", "2_abs_error_regression": "2. regression of |e|",
+              "3_maximum_likelihood": "3. maximum likelihood", "4_quantile_regression": "4. quantile regression"}
+    probs = np.r_[np.geomspace(1e-5, 0.01, 60), np.linspace(0.01, 0.99, 200)[1:-1], 1 - np.geomspace(0.01, 1e-5, 60)]
+    theo = stats.norm.ppf(probs)
+
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6))
+    ax = axes[0]
+    best = next(x for x in est if x["method"] == "4_quantile_regression")
+    z = e / (best["a"] + best["b"] * h)
+    bins = np.linspace(-12, 12, 121)
+    dens, _ = np.histogram(z, bins=bins, weights=w / w.sum(), density=True)
+    ax.bar(bins[:-1], dens, width=np.diff(bins), align="edge", color=AXIS, edgecolor="white", linewidth=0.3,
+           label="Standardised errors z = e / σ(Δe), estimator 4")
+    g = np.linspace(-12, 12, 400)
+    ax.plot(g, stats.norm.pdf(g), color=BLUE, label="N(0, 1): the note's assumption")
+    ax.set_yscale("log")
+    ax.set_ylim(1e-6, 2)
+    ax.set_xlabel("z")
+    ax.set_ylabel("Density (log scale)")
+    ax.set_title("Histogram: peaked centre, heavy tails", fontsize=10)
+    ax.text(12.5, 0.5, f"beyond ±4: {np.sum(w * (np.abs(z) > 4)) / w.sum():.2%} of errors\n(Gaussian: 0.006 %)",
+            ha="right", va="top", color=INK2, fontsize=8)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=8)
+    ax = axes[1]
+    for x in est:
+        zq = weighted_quantiles(e / (x["a"] + x["b"] * h), w, probs)
+        ax.plot(theo, zq, color=cols[x["method"]], linewidth=1.8, label=labels[x["method"]])
+    ax.plot([-4.5, 4.5], [-4.5, 4.5], color=INK, linestyle="--", linewidth=1, label="Perfect Gaussian fit")
+    ax.set_xlim(-4.5, 4.5)
+    ax.set_ylim(-12, 12)
+    ax.set_xlabel("N(0, 1) quantile")
+    ax.set_ylabel("Quantile of e / σ(Δe)")
+    ax.set_title("QQ plot of the standardised errors, 4 estimators", fontsize=10)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8)
+    fig.suptitle("Is the note's assumption e ~ N(0, (a + bΔe)²) true? (cross-validation errors, cells weighted equally)",
+                 x=0.01, ha="left", fontsize=11, color=INK, y=1.03)
+    save(fig, "05_errors_histogram_qq.png")
+
+    groups = [(0, 50, BLUE), (50, 300, AQUA), (300, 1000, YELLOW), (1000, 6000, ORANGE)]
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6))
+    for lo, hi, col in groups:
+        m = (h > lo) & (h <= hi)
+        ee, ww = e[m], w[m]
+        rms = np.sqrt(np.sum(ww * ee ** 2) / ww.sum())
+        bins = np.linspace(-30, 30, 121)
+        dens, _ = np.histogram(ee, bins=bins, weights=ww / ww.sum(), density=True)
+        mid = 0.5 * (bins[1:] + bins[:-1])
+        axes[0].plot(mid, np.where(dens > 0, dens, np.nan), color=col, linewidth=1.6,
+                     label=f"Δe {lo}–{hi} EFC (RMS {rms:.1f} pts)")
+        axes[0].plot(mid, stats.norm.pdf(mid, 0, rms), color=col, linewidth=1, linestyle=":")
+        zq = weighted_quantiles(ee / rms, ww, probs)
+        axes[1].plot(theo, zq, color=col, linewidth=1.8, label=f"Δe {lo}–{hi} EFC")
+    axes[0].set_yscale("log")
+    axes[0].set_ylim(1e-6, 1)
+    axes[0].set_xlabel("Error e = true SoH − forecast (SoH points)")
+    axes[0].set_ylabel("Density (log scale)")
+    axes[0].set_title("Histogram by horizon (dotted: Gaussian with the same RMS)", fontsize=10)
+    axes[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, fontsize=8)
+    axes[1].plot([-4.5, 4.5], [-4.5, 4.5], color=INK, linestyle="--", linewidth=1, label="Gaussian")
+    axes[1].set_xlim(-4.5, 4.5)
+    axes[1].set_ylim(-10, 10)
+    axes[1].set_xlabel("N(0, 1) quantile")
+    axes[1].set_ylabel("Quantile of e / RMS")
+    axes[1].set_title("QQ plot by horizon", fontsize=10)
+    axes[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8)
+    fig.suptitle("Forecast errors by horizon: wider far ahead, never Gaussian",
+                 x=0.01, ha="left", fontsize=11, color=INK, y=1.03)
+    save(fig, "06_errors_by_horizon_histogram_qq.png")
+
+
 if __name__ == "__main__":
     main()
+    figures()

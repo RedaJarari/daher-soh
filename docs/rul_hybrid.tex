@@ -153,6 +153,30 @@ the horizon (large $b$); the mean absolute error and the likelihood (estimators 
 ordinary errors, which barely grow (small $b$, larger $a$). The slope $b$ is poorly determined: its
 bootstrap interval for estimator 2 contains 0.
 
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{05_errors_histogram_qq.png}
+\caption{Left: histogram (log scale) of the standardised errors $z=e/\sigma(\Delta e)$ with $\sigma$ from
+estimator 4, against the $\mathcal N(0,1)$ density the note assumes. The centre is more peaked and both
+tails are far heavier: 1.28\,\% of errors lie beyond $\pm4$, against 0.006\,\% for a Gaussian. The left
+tail (true SoH below the forecast, i.e.\ optimistic forecasts) reaches $-11$. Right: QQ plot for the four
+estimators; a Gaussian model would follow the dashed line. All four bend away beyond $\pm2$: changing
+$a$ and $b$ rescales the curve but cannot straighten it.}
+\label{fig:hist}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{06_errors_by_horizon_histogram_qq.png}
+\caption{Raw errors by horizon group. Left: histograms (solid) against a Gaussian with the same RMS
+(dotted). Right: QQ plots of $e/\mathrm{RMS}$. The departure from the Gaussian is strongest at short
+horizons (heaviest tails) and decreases with the horizon, but never disappears.}
+\label{fig:hist_h}
+\end{figure}
+
+\paragraph{What the plots show.} Figures~\ref{fig:hist} and~\ref{fig:hist_h} confirm the diagnosis: the
+model $e\sim\mathcal N(0,(a+b\Delta e)^2)$ describes the bulk of the errors (QQ curves on the line between
+$-1.5$ and $+1.5$) but not the tails, which are much heavier and asymmetric (larger optimistic errors).
+A Gaussian interval is therefore reliable around 80--90\,\% and too narrow at 99\,\%; beyond that level the
+tail should be modelled with extreme value theory, as in \tx{soh\_hybrid\_maths.pdf}.
+
 \paragraph{Recommendation.} For a 90\,\% interval, estimator 4 targets exactly the needed quantity and is
 distribution-free; estimator 3 is the most efficient if the Gaussian model held. The RUL evaluation of
 Section~\ref{sec:eval} uses estimator 1 (and the Brownian form fitted the same way). Code:

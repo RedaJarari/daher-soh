@@ -37,6 +37,8 @@ quantile regression (4) is the recommended estimator.
 
 | Figure | Content |
 |---|---|
+| ![](figures_rul_hybrid/05_errors_histogram_qq.png) | Histogram (log scale) and QQ plot of the standardised errors for the 4 estimators of a, b: peaked centre, heavy tails (1.28 % beyond ±4 vs 0.006 % for a Gaussian) |
+| ![](figures_rul_hybrid/06_errors_by_horizon_histogram_qq.png) | Same by horizon group: tails heaviest at short horizons, never Gaussian |
 | ![](figures_rul_hybrid/01_sigma_vs_horizon.png) | Error spread vs horizon (Brownian vs linear fit) and mean error |
 | ![](figures_rul_hybrid/02_example_forecast_and_survival.png) | One cell: forecast, 90 % band, Brownian paths, survival curves |
 | ![](figures_rul_hybrid/03_metrics.png) | Error, coverage and bias of every method |
