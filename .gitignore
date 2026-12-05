@@ -12,6 +12,7 @@ __pycache__/
 
 # Notebooks / editors / OS
 .ipynb_checkpoints/
+notebooks/
 .vscode/
 .idea/
 .DS_Store
