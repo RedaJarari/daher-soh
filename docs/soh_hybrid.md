@@ -1,5 +1,7 @@
 # soh_hybrid: SoH forecaster (LightGBM + reference curves)
 
+Probability of a sudden capacity fall, parameters and worked examples: [`evt_fade_rate.pdf`](evt_fade_rate.pdf).
+
 The mathematics (formulas for every step, including EVT and its tests) are in
 [`soh_hybrid_maths.pdf`](soh_hybrid_maths.pdf) (source: `soh_hybrid_maths.tex`).
 
