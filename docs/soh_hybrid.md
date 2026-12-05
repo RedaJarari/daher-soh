@@ -78,6 +78,34 @@ The reference-curve neighbours never include the cell itself during training.
    ξ = +0.14; P(error > 10 pts) = 3.8 %, P(> 20 pts) ≈ 1 %. 1-in-100 margin 19 pts,
    1-in-1,000 margin 39 pts. A normal model would put the 15-point risk 12× too low.
 
+### How the EVT models were tested (`src/analysis/evt_validation.py`, results/11)
+
+- **Threshold choice**: ξ refitted from the 80th to the 97th percentile. Stable for fade
+  rates (+0.39 to +0.47 up to q95) and model errors (+0.13 to +0.22); acceleration drifts
+  from +0.66 to +0.20, so its far tail is less certain.
+- **Goodness of fit** (bootstrap p-values with refitting): Weibull vs Kaplan-Meier
+  p = 0.83; acceleration GPD p = 0.94 / 0.61. Fade-rate GPD: Anderson-Darling p = 0.15,
+  KS p = 0.03 (borderline). Model-error GPD is rejected (p < 0.01), but with 4,772
+  exceedances, many from the same cell, these tests flag even very small deviations.
+- **Out-of-sample backtest** (the decisive test): fit on 4 cell folds, predict how often
+  each level is exceeded on the held-out cells, compare with what happens.
+
+| Quantity | Level | Observed | EVT predicted | Normal predicted |
+|---|---|---|---|---|
+| End of life before B10 | 93-111 EFC | 12.2 % | 10 % | |
+| End of life before 100 EFC | | 9.2 % | 9.6 % | |
+| Fade rate (pts / 100 EFC) | > 30 | 0.97 % | 0.81 % | ≈ 0 |
+| Fade rate | > 50 | 0.30 % | 0.31 % | ≈ 0 |
+| Acceleration (× past rate) | > 10 | 1.96 % | 1.84 % | 0.16 % |
+| Model optimistic error | > 15 pts | 1.70 % | 1.74 % | 0.14 % |
+| Model optimistic error | > 20 pts | 1.02 % | 0.86 % | ≈ 0 |
+
+  Every EVT prediction lies inside the 90 % interval of the observed frequency
+  (cell bootstrap). The Kupiec test, which assumes independent events, rejects the
+  model-error levels at 20 and 30 points; the cell-level interval does not. EVT slightly
+  underestimates the model's largest errors (about 15-20 % at 20 points), so the
+  1-in-100 margin of 19 points should be rounded up. A normal model fails every tail level.
+
 ## How to run (from the repo root)
 
 ```bash

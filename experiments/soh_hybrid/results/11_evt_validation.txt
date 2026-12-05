@@ -1,0 +1,32 @@
+=== 1-2. THRESHOLD CHOICE AND GOODNESS OF FIT ===
+[end of life] Weibull vs Kaplan-Meier: KS 0.049 (bootstrap p = 0.83) -> not rejected at 5 %
+[fade rate, pts/100 EFC] n = 1654
+  threshold stability: q80: u=3.32 xi=+0.44 mean excess=6.55 | q85: u=4.51 xi=+0.43 mean excess=7.39 | q90: u=6.40 xi=+0.47 mean excess=8.69 | q93: u=8.05 xi=+0.41 mean excess=10.39 | q95: u=10.46 xi=+0.39 mean excess=11.76 | q97: u=14.14 xi=+0.22 mean excess=14.80
+  GPD fit at q90: Anderson-Darling 0.547 (bootstrap p = 0.15), KS 0.068 (p = 0.03)  -> REJECTED at 5 %
+[acceleration, x past rate] n = 1430
+  threshold stability: q80: u=1.10 xi=+0.66 mean excess=3.33 | q85: u=1.48 xi=+0.49 mean excess=3.99 | q90: u=2.31 xi=+0.35 mean excess=4.97 | q93: u=3.52 xi=+0.33 mean excess=5.59 | q95: u=4.62 xi=+0.20 mean excess=6.53 | q97: u=7.44 xi=+0.21 mean excess=7.22
+  GPD fit at q90: Anderson-Darling 0.191 (bootstrap p = 0.94), KS 0.047 (p = 0.61)  -> not rejected at 5 %
+[model optimistic error, pts] n = 47719
+  threshold stability: q80: u=1.52 xi=+0.22 mean excess=5.21 | q85: u=2.63 xi=+0.17 mean excess=5.67 | q90: u=4.53 xi=+0.14 mean excess=6.16 | q93: u=6.47 xi=+0.13 mean excess=6.48 | q95: u=8.44 xi=+0.13 mean excess=6.75 | q97: u=11.33 xi=-0.00 mean excess=7.47
+  GPD fit at q90: Anderson-Darling 2.824 (bootstrap p = 0.00), KS 0.018 (p = 0.01)  -> REJECTED at 5 %
+
+=== 3. OUT-OF-SAMPLE BACKTEST (cell folds of the forecaster's CV) ===
+[end of life] fit on 4 folds, test on the 5th
+  B10 predicted on train folds (93-111 EFC): 16/131 held-out cells failed before it = 12.2% (expected 10 %, Kupiec p = 0.41)
+  end of life before 100 EFC: observed 9.2%, predicted 9.6% (Kupiec p = 0.87)
+[fade rate, pts/100 EFC] fit on 4 folds, test on the 5th (all held-out cells pooled)
+    level  observed  GPD pred  Kupiec p   obs 90% CI (cells) normal pred
+     20.0    0.0200    0.0169     0.342 [0.0128, 0.0267]   ok    0.0027
+     30.0    0.0097    0.0081     0.484 [0.0058, 0.0136]   ok    0.0000
+     50.0    0.0030    0.0031     0.972 [0.0006, 0.0060]   ok    0.0000
+[acceleration, x past rate] fit on 4 folds, test on the 5th (all held-out cells pooled)
+    level  observed  GPD pred  Kupiec p   obs 90% CI (cells) normal pred
+      5.0    0.0469    0.0490     0.708 [0.0363, 0.0593]   ok    0.1071
+     10.0    0.0196    0.0184     0.733 [0.0127, 0.0267]   ok    0.0016
+     20.0    0.0063    0.0049     0.486 [0.0026, 0.0106]   ok    0.0000
+[model optimistic error, pts] fit on 4 folds, test on the 5th (all held-out cells pooled)
+    level  observed  GPD pred  Kupiec p   obs 90% CI (cells) normal pred
+     10.0    0.0378    0.0382     0.588 [0.0289, 0.0477]   ok    0.0243
+     15.0    0.0170    0.0174     0.437 [0.0102, 0.0259]   ok    0.0014
+     20.0    0.0102    0.0086     0.000 [0.0040, 0.0170]   ok    0.0000
+     30.0    0.0032    0.0025     0.003 [0.0004, 0.0077]   ok    0.0000

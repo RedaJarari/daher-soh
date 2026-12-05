@@ -16,6 +16,7 @@ All scores are macro-cell MAE in SoH points; "CV" is 5-fold by cell, stratified 
 | 07_feature_group_selection | Backward elimination over 14 groups | 2.735 -> 2.635 |
 | 08_extreme_value_theory | EVT: end of life, sudden fade, model error tail | see docs |
 | 09_selection_confirmation_and_catboost | Selection on fresh seeds; CatBoost vs LightGBM | 2.640; CatBoost +0.14 |
+| 11_evt_validation | EVT goodness of fit and out-of-sample backtest by cell folds | EVT passes the backtest |
 | cv_residuals_sample.csv | 400 CV residuals per cell (input of EVT part 3) | |
 
 `scripts/` are the working scripts as they were run (archive, not a library):
