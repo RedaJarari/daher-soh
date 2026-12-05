@@ -16,7 +16,7 @@ Daher Data Challenge, 4–6 Dec 2026.
 
 | Path | Content |
 |---|---|
-| `evaluate_*.py`, `train_*.py`, `schema.json`, `submissions/`, `DOCUMENTATION_ETUDIANTS_v2.md` | Starter kit, **never modified** |
+| `evaluate_*.py`, `schema.json`, `submissions/`, `DOCUMENTATION_ETUDIANTS_v2.md` | Starter kit, **never modified** (its `train_*.py` scripts were removed: same logic in `src/models/`) |
 | `src/` | All our code: features, evaluation, models, scripts |
 | `docs/` | Challenge documents and our notes |
 | `splits.json` | Frozen validation splits + `train.parquet` fingerprint |

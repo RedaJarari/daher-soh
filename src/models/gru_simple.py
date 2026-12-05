@@ -1,7 +1,7 @@
 """Starter-kit baseline: small GRU over the last 32 rows + horizon.
 
-Reuses the network from submissions/gru_simple and the training loop of train_gru_simple.py,
-refit on the training cells of each fold.
+Reuses the network from submissions/gru_simple and the training loop of the organizers'
+train_gru_simple.py (removed from the repo, see commit 43ae64f), refit on the training cells of each fold.
 """
 import numpy as np
 import torch
