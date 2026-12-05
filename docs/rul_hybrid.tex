@@ -54,7 +54,7 @@ $S(\Delta e)=\Phi\big((\widehat s-80)/\sigma\big)$, $\mathrm{RUL}_{1-\alpha}$ so
 $\widehat s-80=z_{1-\alpha}\sigma$.
 \item[E.] \textbf{Estimating $\sigma(\Delta e)$}: without a process model, four estimators of $a+b\Delta e$
 (Section~\ref{sec:ab}); with a Brownian model, $\sigma^2=s_0^2+w\Delta e+\kappa\Delta e^2$
-(Section~\ref{sec:brown}).
+(Section~\ref{sec:brown}), whose two claims are checked in Section~\ref{sec:browncheck}.
 \item[F.] \textbf{Wiener process} (\tx{rul\_estimator.pdf}): $D(t)=\theta t+\sigma B(t)$, first passage
 inverse Gaussian, MLE $\widehat\theta=\sum\Delta D/\sum\Delta t$. Here its Brownian part is kept
 for the noise and the LightGBM forecast replaces the constant drift; the first passage of the noisy
@@ -242,6 +242,53 @@ steeply through 80\,\%, and differ when it crosses slowly (Figure~\ref{fig:examp
 true SoH. Bottom: survival curves from the note's formula and from the first passage of the paths;
 dotted line: true RUL.}
 \label{fig:example}
+\end{figure}
+
+%======================================================================
+\section{Checking the Brownian model}\label{sec:browncheck}
+%======================================================================
+The Brownian model makes two claims, checked on the same cross-validation errors (cells weighted
+equally; \tx{python -m src.rul.brownian\_checks}).
+
+\paragraph{Marginal claim: $e(\Delta e)\sim\mathcal N(0,\sigma_B^2(\Delta e))$.} With
+$\sigma_B^2=4.35+0.0363\,\Delta e$, 86.9\,\% of the standardised errors lie inside $\pm1.645$ (target
+90\,\%) and 2.2\,\% beyond $\pm4$ (Gaussian: 0.006\,\%). The histogram and the QQ plot
+(Figure~\ref{fig:bm}) show the same peaked centre and heavy, asymmetric tails as the linear model;
+the Brownian and the linear estimator-1 curves almost coincide, because both are fitted to the
+same mean squared errors. Changing the form of $\sigma$ does not change the shape of the law.
+
+\paragraph{Path claim: independent Gaussian increments.} Along one forecast (fixed origin), the
+error should move by independent steps $e(\Delta e_{j+1})-e(\Delta e_j)\sim\mathcal N(0,w\,(\Delta e_{j+1}-\Delta e_j))$,
+about 8 EFC apart. Standardised by $\sqrt{w\,d\Delta e}$ (2.1 million increments):
+\begin{itemize}
+\item 25\,\% of the increments are almost zero ($|z|<0.1$) and 2.7\,\% exceed $\pm4$: the error mostly
+moves smoothly, with occasional jumps (knees);
+\item successive increments are strongly correlated: 0.65 at lag 1, still 0.22 at lag 10
+(about 80 EFC), against 0 for a Brownian motion (Figure~\ref{fig:binc}).
+\end{itemize}
+The error is \emph{persistent}: when the forecast starts to drift away from the truth, it keeps
+drifting in the same direction, because its slope is wrong for that cell. This is the random-speed
+term $\kappa\,\Delta e^2$ acting path by path, although on average over cells the variance grows
+linearly ($\kappa=0$).
+
+\paragraph{Consequence for the first passage.} Simulated Brownian paths are much rougher than the real
+error paths: they wiggle across 80\,\% too early, which explains why the first-passage variant (H3) is
+pessimistic (bias 0.89) while the snapshot formula of the note is unbiased. A better path model would
+have correlated increments, for instance an integrated Ornstein--Uhlenbeck or fractional Brownian
+motion with Hurst index above $1/2$, or simulated paths obtained by resampling real error paths
+(block bootstrap by cell).
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{07_brownian_marginal_histogram_qq.png}
+\caption{Marginal claim. Left: standardised errors $e/\sigma_B(\Delta e)$ against $\mathcal N(0,1)$ (log
+scale). Right: QQ plots for the Brownian $\sigma$ and the linear estimators 1 and 4.}
+\label{fig:bm}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{08_brownian_increments_histogram_qq_acf.png}
+\caption{Path claim. Histogram and QQ plot of the standardised increments along each forecast, and their
+autocorrelation over 10 steps of about 8 EFC (a Brownian motion gives 0 at every lag).}
+\label{fig:binc}
 \end{figure}
 
 %======================================================================
