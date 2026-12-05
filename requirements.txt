@@ -10,3 +10,4 @@ scikit-learn
 xgboost
 torch
 matplotlib
+lightgbm==4.5.0

@@ -65,3 +65,25 @@ python -m src.bench selftest            # checks our protocol == official script
 The repo root is the submission: `submission.py` (imports our code from `src/`) + `requirements.txt`,
 the only dependency file. Keep it lean: wheels must exist for Python 3.14.
 At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.
+
+## Our submission: `soh_hybrid` (LightGBM + reference curves)
+
+`submissions/soh_hybrid/` is the submitted model (official format: `submission.py`, `requirements.txt`,
+weights, modules, French note `NOTE_SOUMISSION.md`). Cross-validation macro MAE **2.64** (GRU baseline 4.70);
+official evaluator on 27 held-out cells **2.467**.
+Method, validation and how to rebuild it: [`docs/soh_hybrid_model.md`](docs/soh_hybrid_model.md).
+
+```bash
+python -m src.soh_hybrid.train && python -m src.soh_hybrid.package   # reproduces the folder byte for byte
+```
+
+## Rare events: probability of a sudden capacity fall (extreme value theory)
+
+Fade rate between consecutive check-ups (SoH points lost per 100 EFC), peaks over threshold with a
+Generalised Pareto tail (shape ξ = 0.47): e.g. 1.7 % of intervals fade faster than 20 pts / 100 EFC,
+1 in 100 faster than 26.8; validated out of sample on unseen cells. Parameters, worked examples and
+validation: [`docs/evt_fade_rate.pdf`](docs/evt_fade_rate.pdf).
+
+```bash
+python -m src.evt.fade_rate   # -> results/evt_fade_rate.json, docs/figures/evt_fade_*.png
+```

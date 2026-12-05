@@ -20,3 +20,6 @@ __pycache__/
 *.aux
 *.log
 *.out
+
+# Trained model outputs (rebuilt by python -m src.soh_hybrid.train; the submitted copy lives in submissions/)
+models/

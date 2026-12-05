@@ -1,0 +1,268 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+\newtheorem{theorem}{Theorem}
+\newcommand{\tx}[1]{\texttt{#1}}
+\newcommand{\Prob}{\mathbb{P}}
+\graphicspath{{figures/}}
+
+\title{Probability of a sudden capacity fall\\[2pt]
+\large How the extreme-value parameters were found and how to use them\\
+Daher Data Challenge 2026}
+\date{6 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A battery usually loses a few SoH points per 100 cycles; occasionally it loses tens of points in a
+single check-up interval. We estimate how often such sudden falls happen with extreme value theory
+(peaks over threshold). Fitted on 1{,}654 measured check-up intervals of 116 cells, the fade rate has a
+heavy tail: Generalised Pareto shape $\xi=0.47$. This document explains, step by step, how the four
+parameters $(u,\zeta_u,\xi,\sigma)$ were obtained, how to compute the probability of any sudden fall from
+them (with a fully worked example), how to translate it into SoH points and over a battery's life, and how
+the estimates were validated on cells never used in the fit.
+\end{abstract}
+
+\section*{Ready-to-use results}
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Question & Answer & 90\,\% interval\\
+\midrule
+Probability that one interval fades faster than 10 pts / 100 EFC & 5.3\,\% & [4.0, 6.8]\,\%\\
+\dots faster than 20 pts / 100 EFC & 1.7\,\% & [1.1, 2.3]\,\%\\
+\dots faster than 50 pts / 100 EFC & 0.30\,\% & [0.14, 0.53]\,\%\\
+\dots faster than 100 pts / 100 EFC & 0.075\,\% & [0.02, 0.18]\,\%\\
+Rate exceeded once in 100 intervals & 26.8 pts / 100 EFC & [21.4, 33.8]\\
+Rate exceeded once in 1{,}000 intervals & 86.8 pts / 100 EFC & [56.7, 147.9]\\
+Probability of fading $>10\times$ the cell's own usual pace & 1.8\,\% & [1.2, 2.5]\,\%\\
+Share of cells with at least one interval above 20 pts / 100 EFC & 20\,\% (observed 24\,\%) & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+%======================================================================
+\section{What we measure}
+%======================================================================
+Capacity is measured only at check-ups (CU). For two consecutive check-ups $(E_{k-1},S_{k-1})$ and
+$(E_k,S_k)$ of a cell (EFC, measured SoH in \%), the \textbf{fade rate} is
+\begin{equation}
+R_k=100\,\frac{S_{k-1}-S_k}{E_k-E_{k-1}}\qquad\text{(SoH points lost per 100 EFC).}
+\end{equation}
+A \emph{sudden fall} is an interval with a very large $R_k$. Equivalently, losing more than $D$ points
+over an interval of $\Delta E$ EFC means
+\begin{equation}
+R>\frac{100\,D}{\Delta E}. \label{eq:convert}
+\end{equation}
+
+\paragraph{Building the data.} From \tx{train.parquet} (148{,}218 rows, 131 cells) only the measured
+check-ups are kept (the distinct values of \tx{EFC\_last\_cu}, \tx{soh\_last\_cu}); the interpolated target
+\tx{soh\_pct} is not a measurement and is not used.
+
+\begin{table}[H]\centering
+\begin{tabular}{lr}
+\toprule
+Step & Count\\
+\midrule
+Check-ups & 1{,}917\\
+Consecutive pairs (intervals) & 1{,}786\\
+$-$ first interval of each cell (break-in fade, normal for every new cell) & $-130$\\
+$-$ intervals shorter than 10 EFC (too noisy) & $-2$\\
+\textbf{Analysis table} & \textbf{1{,}654 intervals, 116 cells}\\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent The median rate is 1.38 pts / 100 EFC, 75\,\% of intervals are below 2.81, the largest is 119.7.
+The median interval lasts 74 EFC and a cell contributes 14.3 intervals on average.
+
+%======================================================================
+\section{How the parameters were found}
+%======================================================================
+\subsection{The model}
+\begin{theorem}[Pickands--Balkema--de Haan]
+For a wide class of distributions, the excess over a high threshold $u$, $Y=R-u$ given $R>u$, is
+approximately Generalised Pareto:
+\begin{equation}
+\Prob(Y\le y)=1-\Big(1+\xi\,\frac{y}{\sigma}\Big)^{-1/\xi},\qquad y>0 .
+\end{equation}
+\end{theorem}
+\noindent $\xi$ is the \textbf{shape} ($\xi>0$: heavy, power-law tail; $\xi=0$: exponential; $\xi<0$: bounded) and
+$\sigma$ the \textbf{scale}. Four numbers describe the tail: the threshold $u$, the share of intervals above
+it $\zeta_u$, and $(\xi,\sigma)$.
+
+\subsection{Step 1: the threshold $u$ and the share $\zeta_u$}
+$u$ must be high enough for the theorem to apply, low enough to leave data. We take the 90th percentile
+of the 1{,}654 rates:
+\begin{equation*}
+u=6.403\ \text{pts / 100 EFC},\qquad \text{166 intervals above},\qquad \zeta_u=166/1654=0.1004 .
+\end{equation*}
+\paragraph{Check: stability.} If the GPD holds above $u$, refitting with a higher threshold must give the same
+$\xi$. Refitting at the 80, 85, 90, 93, 95 and 97th percentiles gives $\xi=0.44,\ 0.43,\ 0.47,\ 0.41,\
+0.39,\ 0.22$: stable up to the 95th percentile (the 97th leaves only about 50 points).
+
+\subsection{Step 2: $\xi$ and $\sigma$ by maximum likelihood}
+With the $n=166$ excesses $y_i=R_i-u$, the GPD log-likelihood is
+\begin{equation}
+\ell(\xi,\sigma)=-n\log\sigma-\Big(1+\frac1\xi\Big)\sum_{i=1}^{n}\log\Big(1+\xi\,\frac{y_i}{\sigma}\Big).
+\end{equation}
+It has no closed-form maximum; it is maximised numerically (\tx{scipy.stats.genpareto.fit} with the location
+fixed at 0). Result:
+\begin{equation*}
+\widehat\xi=0.4693,\qquad \widehat\sigma=4.899\ \text{pts / 100 EFC},\qquad \ell=-507.7 .
+\end{equation*}
+Only the 166 largest intervals determine $(\xi,\sigma)$: this is intentional, the tail is estimated without
+letting the 1{,}488 ordinary intervals impose their shape.
+
+\subsection{Step 3: uncertainty by resampling cells}
+Intervals of one cell are not independent (a knee spreads over consecutive intervals), so the resampling unit
+is the cell. 500 times: draw 116 cells with replacement, keep all their intervals, recompute $u$, $\zeta_u$,
+$\xi$, $\sigma$ and every probability. The 5th and 95th percentiles give 90\,\% intervals:
+\begin{equation*}
+\xi\in[0.30,\ 0.67],\qquad \sigma\in[3.64,\ 6.22],\qquad u\in[5.53,\ 7.59].
+\end{equation*}
+
+%======================================================================
+\section{How to compute the probability of a sudden fall}
+%======================================================================
+\subsection{The formula}
+For a level $x$ above the threshold,
+\begin{equation}
+\boxed{\ \Prob(R>x)=\zeta_u\Big(1+\xi\,\frac{x-u}{\sigma}\Big)^{-1/\xi}\ }\qquad x>u .
+\label{eq:tail}
+\end{equation}
+Below $u$, the observed share of intervals above $x$ is used directly (plenty of data there).
+\textbf{Why it works}: $\Prob(R>x)=\Prob(R>u)\times\Prob(R-u>x-u\mid R>u)$; the first factor is
+$\zeta_u$, the second is the GPD survival function.
+
+\subsection{Worked example: an interval faster than 20 pts / 100 EFC}
+\begin{align*}
+\frac{x-u}{\sigma}&=\frac{20-6.403}{4.899}=2.7753\\
+1+\xi\cdot2.7753&=1+0.4693\times2.7753=2.3025\\
+2.3025^{-1/\xi}&=2.3025^{-2.1308}=e^{-2.1308\times\ln 2.3025}=e^{-2.1308\times0.8340}=0.1691\\
+\Prob(R>20)&=\zeta_u\times0.1691=0.1004\times0.1691=\mathbf{0.0170}\ (1.7\,\%).
+\end{align*}
+Observed share in the data: 2.0\,\%. 90\,\% interval of the estimate (cell bootstrap): [1.1, 2.3]\,\%.
+
+\subsection{Probabilities for several levels}
+\begin{table}[H]\centering
+\begin{tabular}{rrrr}
+\toprule
+Fade rate $x$ (pts / 100 EFC) & $\Prob(R>x)$, GPD & 90\,\% interval & Observed share\\
+\midrule
+10 & 5.34\,\% & [4.01, 6.81]\,\% & 5.26\,\%\\
+20 & 1.70\,\% & [1.14, 2.32]\,\% & 2.00\,\%\\
+30 & 0.81\,\% & [0.48, 1.20]\,\% & 0.97\,\%\\
+50 & 0.30\,\% & [0.14, 0.53]\,\% & 0.30\,\%\\
+100 & 0.075\,\% & [0.02, 0.18]\,\% & 0.06\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Translating into SoH points}
+With~\eqref{eq:convert}, a fall of $D$ points over $\Delta E$ EFC is an interval with $R>100D/\Delta E$:
+\begin{table}[H]\centering
+\begin{tabular}{lrr}
+\toprule
+Event & Equivalent rate & Probability per interval\\
+\midrule
+Lose more than 10 pts over 100 EFC & $R>10$ & 5.3\,\%\\
+Lose more than 10 pts over a typical 74-EFC interval & $R>13.5$ & 3.3\,\%\\
+Lose more than 20 pts over 100 EFC & $R>20$ & 1.7\,\%\\
+Lose more than 5 pts over 25 EFC & $R>20$ & 1.7\,\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Return levels}
+The rate exceeded on average once in $m$ intervals solves $\Prob(R>x_m)=1/m$:
+\begin{equation}
+x_m=u+\frac{\sigma}{\xi}\Big((m\,\zeta_u)^{\xi}-1\Big).
+\end{equation}
+$x_{100}=26.8$ [21.4, 33.8] and $x_{1000}=86.8$ [56.7, 147.9] pts / 100 EFC. The second is an extrapolation
+beyond most of the data, hence its wide interval.
+
+\subsection{Over a battery's life}
+For a cell observed over $n$ intervals, if intervals were independent,
+\begin{equation}
+\Prob(\text{at least one interval with }R>x)=1-\big(1-\Prob(R>x)\big)^{n}.
+\end{equation}
+With each cell's own number of intervals (14.3 on average), this predicts that 20.4\,\% of cells have at
+least one interval above 20 pts / 100 EFC; 24.1\,\% actually do. Above 30: 10.6\,\% predicted, 12.1\,\%
+observed; above 50: 4.2\,\% predicted, 3.4\,\% observed. The independence assumption is slightly optimistic
+for moderate falls because a knee often spreads over two or three consecutive intervals.
+
+\subsection{Relative version: faster than the cell's own past}
+The acceleration $A_k=R_k/\mathrm{median}(R_2,\dots,R_{k-1})$ (defined with at least two earlier intervals;
+1{,}430 intervals, 102 cells) compares each cell with itself, so it is less sensitive to test conditions. Same
+procedure: $u=2.31$, $\zeta_u=0.10$, $\xi=0.346$ [0.19, 0.59], $\sigma=3.34$, and
+$\Prob(A>3)=8.2\,\%$, $\Prob(A>5)=4.9\,\%$, $\Prob(A>10)=1.8\,\%$, $\Prob(A>20)=0.49\,\%$;
+1 interval in 100 fades more than 14 times faster than usual, 1 in 1{,}000 about 40 times.
+
+%======================================================================
+\section{How the estimates were validated}
+%======================================================================
+\begin{itemize}
+\item \textbf{Goodness of fit}: Anderson--Darling $p=0.19$, Kolmogorov--Smirnov $p=0.06$ for the fade rate
+($p=0.93$ and $0.59$ for the acceleration), $p$-values by parametric bootstrap with refitting (200 simulated
+samples); neither is rejected at 5\,\%. The QQ plots follow the line up to about 120 pts / 100 EFC
+(Figure~\ref{fig:qq}).
+\item \textbf{Out-of-sample backtest}: cells split into 5 folds within each domain; fitted on 4 folds, the formula
+predicts the share of intervals above each level on the 5th. Fade rate above 10, 20, 30, 50, 100:
+5.4, 1.7, 0.83, 0.31, 0.08\,\% predicted vs 5.3, 2.0, 0.97, 0.30, 0.06\,\% observed; acceleration above 3, 5,
+10, 20: 8.4, 5.0, 1.9, 0.51\,\% predicted vs 8.1, 4.7, 2.0, 0.63\,\% observed. A normal law fitted on the same
+folds predicts essentially 0 for every fall above 30 pts / 100 EFC (Figures~\ref{fig:tail} and~\ref{fig:bt}).
+\end{itemize}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{evt_fade_qq.png}
+\caption{QQ plots of the GPD fits with 90\,\% simulation envelopes.}
+\label{fig:qq}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.75\linewidth]{evt_fade_tail_probability.png}
+\caption{Probability of exceeding each fade rate: observed, GPD, normal law.}
+\label{fig:tail}
+\end{figure}
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\linewidth]{evt_fade_backtest.png}
+\caption{Out-of-sample backtest: predicted vs observed frequency on cells not used in the fit.}
+\label{fig:bt}
+\end{figure}
+
+%======================================================================
+\section{Limits}
+%======================================================================
+\begin{itemize}
+\item \textbf{Mixed conditions}: cells were aged from about 1 to 55\,°C; part of the heavy tail comes from mixing gentle
+and harsh conditions. The probabilities describe a random cell of this campaign, not a given usage.
+\item \textbf{Dependence}: a knee spreads over consecutive intervals counted separately; the cell bootstrap corrects the
+intervals, not the point estimates (declustering would).
+\item \textbf{Unequal intervals}: from 10 to 280 EFC; a long interval averages out a short collapse.
+\item \textbf{Far levels}: 1 in 1{,}000 rests on few events; trust its interval rather than its point value.
+\end{itemize}
+
+%======================================================================
+\section{Compute it yourself}
+%======================================================================
+Everything in this document (parameters, intervals, tests, figures) is produced by
+\begin{verbatim}
+python -m src.evt.fade_rate      # -> results/evt_fade_rate.json, docs/figures/evt_fade_*.png
+\end{verbatim}
+and any probability can be computed with the same module:
+\begin{verbatim}
+from src.evt.fade_rate import read_train, intervals, fit, prob
+
+r = intervals(read_train())                 # one row per kept interval: cell, rate, accel, ...
+x = r.rate.to_numpy()
+p = fit(x)                                  # u, zeta, xi, sigma
+print(prob(20, p, x))                       # P(R > 20)            -> 0.0170
+print(prob(100 * 10 / 74, p, x))            # lose >10 pts in 74 EFC -> 0.0332
+\end{verbatim}
+\end{document}
