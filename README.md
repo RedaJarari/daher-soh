@@ -36,3 +36,14 @@ Daher Data Challenge, 4–6 Dec 2026.
 The repo root is the submission: `submission.py` (imports our code from `src/`) + `requirements.txt`,
 the only dependency file. Keep it lean: wheels must exist for Python 3.14.
 At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.
+
+## RUL estimator (Wiener process)
+
+Remaining useful life to SoH 80 % with a Wiener degradation process (inverse Gaussian first
+passage time): the team's script plus three improved estimators, evaluated on 378 landmark
+predictions. Results and figures: [`docs/rul_estimator.md`](docs/rul_estimator.md); mathematics:
+[`docs/rul_estimator.pdf`](docs/rul_estimator.pdf).
+
+```bash
+python -m src.rul.run_rul
+```

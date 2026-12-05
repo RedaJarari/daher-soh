@@ -1,0 +1,312 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\tx}[1]{\texttt{#1}}
+\graphicspath{{figures_rul/}}
+
+\title{Remaining useful life with a Wiener degradation process\\[2pt]
+\large Implementation, evaluation and improvements of the team's RUL estimator\\
+Daher Data Challenge 2026}
+\date{6 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The team's script models battery degradation $D=1-\mathrm{SoH}/100$ as a Wiener process with
+drift and predicts the remaining useful life (RUL) to $\mathrm{SoH}=80\,\%$ as the first passage
+time, which follows an inverse Gaussian law. We ran it, derived the mathematics behind it, and
+evaluated it on 378 landmark predictions (126 cells, from SoH 95, 90 and 85\,\%). Its 90\,\%
+intervals contain the true RUL only 9\,\% of the time, because the noise is estimated on the
+interpolated SoH instead of the measured check-ups (47$\times$ too small), and every cell gets the
+same prediction because the drift is global. Estimating the noise on check-ups raises coverage to
+67\,\%; a per-cell drift updated by Bayes' rule from the cell's own check-ups reaches 84\,\%
+coverage and lowers the typical error from 194 to 151 EFC. All Wiener variants remain
+pessimistic and imprecise (median relative error 60--70\,\%), because battery fade is not a
+constant-drift process: it slows down after break-in and collapses at knees.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Problem}
+%======================================================================
+For a cell observed up to a landmark, the time when its SoH first reaches $L\in\{95,90,85\}\,\%$,
+predict the remaining useful life
+\begin{equation}
+\mathrm{RUL}=t_{\mathrm{EOL}}-t_L,\qquad t_{\mathrm{EOL}}=\inf\{t:\ \mathrm{SoH}(t)\le 80\,\%\},
+\end{equation}
+in equivalent full cycles (EFC), together with a 90\,\% prediction interval. Ground truth
+$t_L$ and $t_{\mathrm{EOL}}$ are read on the target \tx{soh\_pct} by linear interpolation between
+rows, exactly as in the original script. 126 of the 131 cells reach 80\,\% and give
+$3\times126=378$ landmark pairs; the true RUL ranges from 6 to 2{,}800 EFC (median 278).
+
+%======================================================================
+\section{The Wiener degradation model}
+%======================================================================
+\subsection{Model}
+With $D(t)=1-\mathrm{SoH}(t)/100$ and $t$ in EFC,
+\begin{equation}
+D(t)=D(t_0)+\theta\,(t-t_0)+\sigma\,B(t-t_0),
+\end{equation}
+where $B$ is a standard Brownian motion, $\theta>0$ the degradation drift (per EFC) and
+$\sigma^2$ the diffusion. Over any interval of length $\Delta t$ the increment is
+$\Delta D\sim\mathcal N(\theta\Delta t,\ \sigma^2\Delta t)$, independent of the past.
+
+\subsection{First passage time: the inverse Gaussian law}
+From the landmark, the cell must accumulate $a=(L-80)/100$ more degradation. The RUL is the
+first passage time $T_a=\inf\{s:\ \theta s+\sigma B(s)=a\}$.
+\begin{theorem}
+For $\theta>0$, $T_a$ is inverse Gaussian with mean $m=a/\theta$ and shape $\lambda=a^2/\sigma^2$:
+\begin{equation}
+f(s)=\frac{a}{\sigma\sqrt{2\pi s^3}}\exp\Big\{-\frac{(a-\theta s)^2}{2\sigma^2 s}\Big\},\qquad
+\E[T_a]=\frac{a}{\theta},\qquad \Var[T_a]=\frac{a\sigma^2}{\theta^3}.
+\end{equation}
+\end{theorem}
+\begin{proof}[Sketch]
+For $X_s=\theta s+\sigma B(s)$ and any $k\ge 0$, $M_s=\exp\{kX_s-(k\theta+k^2\sigma^2/2)s\}$ is a
+martingale. Stopping it at $T_a$ (optional stopping, $X_{T_a}=a$) gives
+$\E\big[e^{-uT_a}\big]=e^{-ka}$ with $u=k\theta+k^2\sigma^2/2$. Solving for the positive root
+$k=(-\theta+\sqrt{\theta^2+2\sigma^2u})/\sigma^2$:
+\begin{equation}
+\E\big[e^{-uT_a}\big]=\exp\Big\{\frac{a}{\sigma^2}\Big(\theta-\sqrt{\theta^2+2\sigma^2u}\Big)\Big\},
+\end{equation}
+which is the Laplace transform of the inverse Gaussian law with $m=a/\theta$, $\lambda=a^2/\sigma^2$.
+\end{proof}
+\paragraph{scipy parametrisation.} \tx{scipy.stats.invgauss(mu, scale)} is $X=\text{scale}\cdot Y$
+with $Y\sim\mathrm{IG}(\text{mean}=\text{mu},\ \text{shape}=1)$, so
+$X\sim\mathrm{IG}(\text{mean}=\text{mu}\cdot\text{scale},\ \text{shape}=\text{scale})$. Setting
+\tx{mu}$=m/\lambda$ and \tx{scale}$=\lambda$, as the script does, is correct.
+
+\subsection{Maximum-likelihood estimation}
+For independent increments $(\Delta D_i,\Delta t_i)$, $i=1,\dots,n$:
+\begin{equation}
+\log L(\theta,\sigma^2)=-\frac12\sum_i\Big[\log(2\pi\sigma^2\Delta t_i)
++\frac{(\Delta D_i-\theta\Delta t_i)^2}{\sigma^2\Delta t_i}\Big].
+\end{equation}
+Setting $\partial_\theta\log L=\sigma^{-2}\sum_i(\Delta D_i-\theta\Delta t_i)=0$ and
+$\partial_{\sigma^2}\log L=0$:
+\begin{equation}
+\widehat\theta=\frac{\sum_i\Delta D_i}{\sum_i\Delta t_i},\qquad
+\widehat\sigma^2=\frac1n\sum_i\frac{(\Delta D_i-\widehat\theta\Delta t_i)^2}{\Delta t_i}.
+\label{eq:mle}
+\end{equation}
+These are exactly the estimators of the original script.
+
+%======================================================================
+\section{The original script (variant A)}
+%======================================================================
+\subsection{What it does and what it gives}
+It computes $D$ from \tx{soh\_pct}, takes the increments between consecutive rows (147{,}490
+increments of about 1 EFC), fits~\eqref{eq:mle} on all cells, and predicts for each landmark
+\begin{equation}
+\mathrm{RUL}\sim\mathrm{IG}\Big(\frac{a}{\widehat\theta},\ \frac{a^2}{\widehat\sigma^2}\Big),\qquad
+\widehat\theta=3.08\times10^{-4}\ \text{per EFC}\ (3.1\ \text{SoH pts}/100\ \text{EFC}),\quad
+\widehat\sigma^2=3.32\times10^{-7}.
+\end{equation}
+It needed two fixes to run: \tx{pd.read\_parquet} fails with this pyarrow version (polars
+fallback), and \tx{reset\_indedrop=True)} is a syntax error (\tx{reset\_index(drop=True)}).
+Its section~5 predicts the RUL of the 5 cells whose series end above 80\,\% (median 51 EFC).
+
+\subsection{Four issues}
+\begin{enumerate}
+\item \textbf{The noise is estimated on interpolated data.} \tx{soh\_pct} is a PCHIP
+interpolation between check-ups: the only measurements are the check-ups (every 25--200 EFC).
+Row-to-row increments of a smooth curve have almost no variance, so $\widehat\sigma^2$ is
+$47\times$ smaller than on check-up increments (Figure~\ref{fig:noise}). The predicted
+intervals are far too narrow: they contain the true RUL in 9\,\% of cases instead of 90\,\%.
+\item \textbf{One drift for every cell.} With a global $\theta$, the prediction depends only on
+the landmark: every cell gets the same RUL (horizontal lines in Figure~\ref{fig:scatter}), while
+the true RUL from SoH 90\,\% ranges from 20 to 2{,}500 EFC (Figure~\ref{fig:pop}).
+\item \textbf{In-sample evaluation.} Parameters are fitted on the cells that are then evaluated.
+With two global parameters the effect is small, but the protocol is not a test on new cells.
+\item \textbf{Constant drift.} Battery fade is fast during break-in, then slower, and may
+collapse at a knee. A constant $\theta$ cannot represent this, and check-up increments are far
+from Gaussian (Figure~\ref{fig:qq}).
+\end{enumerate}
+
+%======================================================================
+\section{Improved estimators}
+%======================================================================
+\subsection{B: global drift on measured check-ups}
+Same model and estimators~\eqref{eq:mle}, but on increments between consecutive check-ups
+$(E_k,S_k)$: $\Delta D_k=(S_{k-1}-S_k)/100$, $\Delta t_k=E_k-E_{k-1}$, skipping each cell's first
+interval (break-in fade). Fitted on the training folds only:
+$\widehat\theta=2.51\times10^{-4}$, $\widehat\sigma^2=1.55\times10^{-5}$.
+
+\subsection{C: one drift per cell, updated by Bayes' rule}
+Hierarchical model: each cell has its own drift, drawn from a population law learned on the
+training cells,
+\begin{equation}
+\theta_c\sim\mathcal N(\mu,\tau^2),\qquad \Delta D_{c,k}\mid\theta_c\sim\mathcal N(\theta_c\Delta t_{c,k},\ \sigma^2\Delta t_{c,k}).
+\end{equation}
+\paragraph{Population parameters.} For each training cell,
+$\widehat\theta_c=\sum_k\Delta D_{c,k}/T_c$ with $T_c=\sum_k\Delta t_{c,k}$; the within-cell
+diffusion pools the residuals,
+$\widehat\sigma^2=\sum_{c,k}(\Delta D_{c,k}-\widehat\theta_c\Delta t_{c,k})^2/\Delta t_{c,k}\,/\,(n-N)$;
+$\widehat\mu$ is the mean of the $\widehat\theta_c$. Since
+$\Var(\widehat\theta_c)=\tau^2+\sigma^2/T_c$, the method of moments gives
+\begin{equation}
+\widehat\tau^2=\widehat{\Var}(\widehat\theta_c)-\overline{\widehat\sigma^2/T_c}
+\quad(\text{floored at }5\,\%\text{ of }\widehat{\Var}(\widehat\theta_c)).
+\end{equation}
+\paragraph{Posterior at the landmark.} Using only the cell's check-ups with $E_k\le t_L$ (its
+observed past), the likelihood is Gaussian in $\theta_c$ with precision $T_c(t_L)/\sigma^2$ and
+mean $S_c(t_L)/T_c(t_L)$, where $S_c=\sum_k\Delta D_{c,k}$. Completing the square with the prior:
+\begin{equation}
+\theta_c\mid\text{past}\sim\mathcal N(m_c,v_c),\qquad
+\frac1{v_c}=\frac1{\tau^2}+\frac{T_c(t_L)}{\sigma^2},\qquad
+m_c=v_c\Big(\frac{\mu}{\tau^2}+\frac{S_c(t_L)}{\sigma^2}\Big).
+\end{equation}
+A cell with little history keeps the population drift; a cell with a long history gets its
+own. \paragraph{Predictive RUL.} Integrating the drift uncertainty,
+\begin{equation}
+p(\mathrm{RUL}=s\mid\text{past})=\int_0^\infty \mathrm{IG}\Big(s;\ \frac a\theta,\ \frac{a^2}{\sigma^2}\Big)\,
+\mathcal N(\theta;m_c,v_c)\,d\theta,
+\end{equation}
+computed by Monte Carlo: 4{,}000 draws $\theta^{(j)}\sim\mathcal N(m_c,v_c)$ restricted to
+$\theta>0$, then $\mathrm{RUL}^{(j)}\sim\mathrm{IG}(a/\theta^{(j)},a^2/\sigma^2)$; the median and
+the 5\,\% / 95\,\% quantiles of the draws are reported.
+
+\subsection{D: C on a power time scale}
+Time-scaled Wiener process $D(t)=\theta_c\Lambda(t)+\sigma B(\Lambda(t))$ with $\Lambda(t)=t^b$,
+$b<1$ meaning fast-then-slow fade. Increments use $\Delta\Lambda_k=E_k^b-E_{k-1}^b$ (first interval
+kept: the power law is meant to model it). With $\theta_c$ and $\sigma^2$ profiled out, the
+log-likelihood of $b$ is
+\begin{equation}
+\ell(b)=-\frac12\Big[\sum_{c,k}\log\Delta\Lambda_{c,k}+n\log\widehat\sigma^2(b)+n\Big],
+\end{equation}
+maximised on a grid $b\in[0.3,1.2]$ (training folds). The first passage $\tau$ is inverse
+Gaussian in transformed time, and the RUL is mapped back:
+$\mathrm{RUL}=(t_L^b+\tau)^{1/b}-t_L$.
+
+%======================================================================
+\section{Evaluation}
+%======================================================================
+Cells are split into 5 folds at random within each domain (seed 0). B, C and D are fitted on 4
+folds and predict the landmarks of the 5th; A is fitted on all cells as in the original script.
+Metrics on the 378 pairs: mean and median absolute error of the predicted median, median absolute
+percentage error, coverage of the $[q_{0.05},q_{0.95}]$ interval (target 90\,\%), median interval
+width, and the bias ratio $\exp\{\mathrm{median}\log(\widehat{\mathrm{RUL}}/\mathrm{RUL})\}$
+(1 = unbiased, below 1 = pessimistic).
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lcccccc}
+\toprule
+Variant & MAE & Median AE & Median APE & Coverage 90\,\% & Width & Bias ratio\\
+\midrule
+A original script & 319 & 194 & 70\,\% & \textbf{9\,\%} & 111 & 1.09\\
+B global, check-ups & 320 & 196 & 67\,\% & 67\,\% & 893 & 0.98\\
+C per cell, Bayes & \textbf{317} & \textbf{151} & \textbf{63\,\%} & \textbf{84\,\%} & 1166 & 0.63\\
+D C on time $t^b$ ($b=0.9$) & 325 & 147 & 65\,\% & 79\,\% & 964 & 0.49\\
+\bottomrule
+\end{tabular}
+\caption{All 378 landmark pairs (errors in EFC; true median RUL 278 EFC).}
+\end{table}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llcccc}
+\toprule
+Landmark & Variant & Median AE & Coverage & Bias ratio & True median RUL\\
+\midrule
+SoH 95\,\% & A & 303 & 9\,\% & 1.13 & 432\\
+ & C & 225 & 83\,\% & 0.67 & \\
+SoH 90\,\% & A & 212 & 6\,\% & 0.98 & 328\\
+ & C & 149 & 82\,\% & 0.62 & \\
+SoH 85\,\% & A & 125 & 13\,\% & 1.15 & 139\\
+ & C & 65 & 88\,\% & 0.60 & \\
+\bottomrule
+\end{tabular}
+\caption{By landmark, original vs per-cell Bayes (all variants in \tx{experiments/rul/summary.csv}).}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{01_interpolated_vs_measured.png}
+\caption{Left: \tx{soh\_pct} (one value per row) is a smooth interpolation between check-ups.
+Right: the diffusion estimated on rows is 47$\times$ smaller than on measured check-ups.}
+\label{fig:noise}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{03_predicted_vs_true.png}
+\caption{Predicted (median) vs true RUL, log scales. A and B: one value per landmark for every
+cell. C and D: predictions follow the truth but are compressed into 25--450 EFC while the truth
+spans 6--2{,}800 EFC.}
+\label{fig:scatter}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{04_metrics.png}
+\caption{Typical error, interval coverage and bias by landmark and variant.}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.7\linewidth]{05_population_rul.png}
+\caption{True RUL from SoH 90\,\% across cells vs the single inverse Gaussian law of A and B. A is
+far too narrow; B is closer in spread but cannot say which cell is which.}
+\label{fig:pop}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\linewidth]{02_wiener_residual_qq.png}
+\caption{Check-up increments after removing each cell's drift, against the Gaussian law the Wiener
+model assumes: heavy tails on both sides (knees, capacity recoveries).}
+\label{fig:qq}
+\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{06_examples.png}
+\caption{Variant C on three cells. Bars below the 80\,\% line: predicted 90\,\% interval of the end
+of life from each landmark; vertical tick: median; dotted line: true end of life.}
+\end{figure}
+
+%======================================================================
+\section{Discussion}
+%======================================================================
+\begin{itemize}
+\item \textbf{Measuring the noise right is the largest gain}: coverage 9\,\% $\to$ 67\,\% (B), with
+the same point predictions.
+\item \textbf{A drift per cell helps}: typical error 194 $\to$ 151 EFC and coverage 84\,\% (C).
+The model now distinguishes fast and slow cells (Figure~\ref{fig:scatter}).
+\item \textbf{All Wiener variants stay imprecise} (median relative error 60--70\,\%) and C, D are
+pessimistic (predict about 0.5--0.6 of the true RUL). The past drift includes the fast break-in
+fade, so extrapolating it overestimates future degradation. The power time scale (D) should
+correct this, but the likelihood selects $b=0.9$, dominated by long cells with many check-ups,
+and does not reduce the bias: a negative result.
+\item \textbf{Knees break the model}: a constant-drift Gaussian process cannot produce a sudden
+collapse; Figure~\ref{fig:qq} shows the heavy tails, which are analysed with extreme value theory
+on the \tx{lightgbm-soh-hybrid} branch.
+\end{itemize}
+
+\paragraph{Next steps.} Weight recent check-ups more (exponential forgetting) to follow the
+current drift; let the prior mean depend on usage ($\mu=\mu(\text{temperature, C-rate, SoC})$);
+replace the Gaussian increments by a heavy-tailed process; or derive the RUL as the 80\,\%
+crossing time of the \tx{soh\_hybrid} SoH forecast, which already uses usage information.
+
+%======================================================================
+\section{Files and how to run}
+%======================================================================
+From the repository root, with \tx{train.parquet} at the root:
+\begin{itemize}
+\item \tx{python -m src.rul.original\_script}: the team's script (two fixes), outputs in
+\tx{experiments/rul/}.
+\item \tx{python -m src.rul.run\_rul}: the four variants, cross-validation, tables
+(\tx{experiments/rul/summary.csv}, \tx{landmark\_predictions.csv},
+\tx{parameters\_all\_cells.json}) and figures (\tx{docs/figures\_rul/}).
+\item \tx{src/rul/wiener.py}: model, estimators and evaluation.
+\end{itemize}
+
+\end{document}
