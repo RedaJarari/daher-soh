@@ -223,20 +223,20 @@ def figures():
 
 
 def figure_soh_above_80(min_efc=None, fname="09_errors_histogram_qq_soh_above_80.png",
-                        json_name="sigma_linear_estimators_soh_above_80.json", max_soh=None):
+                        json_name="sigma_linear_estimators_soh_above_80.json", max_soh=None, min_soh=80.0):
     """Figure 09 (10): histogram + QQ of the standardised errors (linear sigma, no process model),
     only for targets whose true SoH is above 80 % (and, if min_efc is given, target EFC > min_efc)."""
     from scipy import stats
     from .hybrid_figures import save
     from .run_rul import AQUA, AXIS, BLUE, INK, INK2, ORANGE, YELLOW, plt
     r = with_target_soh(pd.read_parquet(EXP / "cv_residuals.parquet"))
-    keep = r.soh_target > 80
+    keep = r.soh_target > min_soh
     if min_efc is not None:
         keep &= r.efc_target > min_efc
     if max_soh is not None:
         keep &= r.soh_target < max_soh
     sub = r[keep].reset_index(drop=True)
-    cond = ("80 % < true SoH < " + f"{max_soh:g} %" if max_soh is not None else "true SoH > 80 %") + \
+    cond = (f"{min_soh:g} % < true SoH < {max_soh:g} %" if max_soh is not None else f"true SoH > {min_soh:g} %") + \
         (f" and target EFC > {min_efc}" if min_efc is not None else "")
     table = fit_linear(sub)
     w = (1.0 / sub.groupby("cell").err.transform("size")).to_numpy()
@@ -311,3 +311,5 @@ if __name__ == "__main__":
                         max_soh=85)
     figure_soh_above_80(None, "14_errors_histogram_qq_soh_80_81.png", "sigma_linear_estimators_soh_80_81.json",
                         max_soh=81)
+    figure_soh_above_80(None, "15_errors_histogram_qq_soh_at_80.png", "sigma_linear_estimators_soh_at_80.json",
+                        max_soh=80.25, min_soh=79.75)

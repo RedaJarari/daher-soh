@@ -44,6 +44,7 @@ quantile regression (4) is the recommended estimator.
 | ![](figures_rul_hybrid/12_errors_histogram_qq_soh_80_90.png) | 80 % < true SoH < 90 % (736,880 pairs, 131 cells): a = 1.7-2.9, b ≈ 0, 2.1 % beyond ±4, heavy positive tail |
 | ![](figures_rul_hybrid/13_errors_histogram_qq_soh_80_85.png) | 80 % < true SoH < 85 % (546,531 pairs, 130 cells): a = 1.8-2.9, b ≈ 0, 2.3 % beyond ±4, positive tail shorter (≈ +8) |
 | ![](figures_rul_hybrid/14_errors_histogram_qq_soh_80_81.png) | 80 % < true SoH < 81 % (138,367 pairs, 118 cells): closest to Gaussian, 1.3 % beyond ±4, tails ≈ −3 / +6, σ ≈ 2.4 pts. The band that decides the end-of-life crossing |
+| ![](figures_rul_hybrid/15_errors_histogram_qq_soh_at_80.png) | True SoH at 80 % (79.75-80.25 %, 75,583 pairs, 105 cells): closest to Gaussian, 0.97 % beyond ±4, tails ≈ −3 / +5, σ ≈ 2.1 + 0.00075·Δe |
 | ![](figures_rul_hybrid/06_errors_by_horizon_histogram_qq.png) | Same by horizon group: tails heaviest at short horizons, never Gaussian |
 | ![](figures_rul_hybrid/07_brownian_marginal_histogram_qq.png) | Brownian model, marginal claim: errors / σ_B(Δe) vs N(0, 1). 86.9 % inside ±1.645, 2.2 % beyond ±4: same heavy tails as the linear σ |
 | ![](figures_rul_hybrid/08_brownian_increments_histogram_qq_acf.png) | Brownian model, path claim: increments along a forecast are not independent (autocorrelation 0.65 at lag 1, 0.22 at lag 10; Brownian: 0). The error is persistent, which is why the first-passage simulation is too pessimistic |
