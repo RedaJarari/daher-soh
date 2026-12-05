@@ -189,6 +189,18 @@ describes the error \emph{given that the battery is still healthy}, which is not
 time; to build intervals for use, condition instead on a quantity known at the origin (the forecast
 $\widehat s(\Delta e)>80$ or the SoH at the last check-up).
 
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{10_errors_histogram_qq_soh_above_80_efc_above_200.png}
+\caption{Same as Figure~\ref{fig:hist80}, also excluding targets before 200 EFC (749{,}917 pairs,
+101 cells): early life removed.}
+\label{fig:hist80200}
+\end{figure}
+Removing early life as well (target EFC $>200$, Figure~\ref{fig:hist80200}) leaves 101 cells: the 30 cells
+that fall below 80\,\% before 200 EFC disappear. The negative tail becomes almost Gaussian (QQ curves close
+to the line below $-1$), while the positive tail (pessimistic forecasts) stays very heavy: 3.0\,\% beyond
+$\pm4$, up to $+11$. The remaining non-Gaussian part is the model under-estimating how long slow cells keep
+their capacity.
+
 \paragraph{What the plots show.} Figures~\ref{fig:hist} and~\ref{fig:hist_h} confirm the diagnosis: the
 model $e\sim\mathcal N(0,(a+b\Delta e)^2)$ describes the bulk of the errors (QQ curves on the line between
 $-1.5$ and $+1.5$) but not the tails, which are much heavier and asymmetric (larger optimistic errors).

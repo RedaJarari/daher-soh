@@ -222,14 +222,19 @@ def figures():
     save(fig, "06_errors_by_horizon_histogram_qq.png")
 
 
-def figure_soh_above_80():
-    """Figure 09: histogram + QQ of the standardised errors (linear sigma, no process model),
-    only for targets whose true SoH is above 80 % (the part of life before end of life)."""
+def figure_soh_above_80(min_efc=None, fname="09_errors_histogram_qq_soh_above_80.png",
+                        json_name="sigma_linear_estimators_soh_above_80.json"):
+    """Figure 09 (10): histogram + QQ of the standardised errors (linear sigma, no process model),
+    only for targets whose true SoH is above 80 % (and, if min_efc is given, target EFC > min_efc)."""
     from scipy import stats
     from .hybrid_figures import save
     from .run_rul import AQUA, AXIS, BLUE, INK, INK2, ORANGE, YELLOW, plt
     r = with_target_soh(pd.read_parquet(EXP / "cv_residuals.parquet"))
-    sub = r[r.soh_target > 80].reset_index(drop=True)
+    keep = r.soh_target > 80
+    if min_efc is not None:
+        keep &= r.efc_target > min_efc
+    sub = r[keep].reset_index(drop=True)
+    cond = "true SoH > 80 %" + (f" and target EFC > {min_efc}" if min_efc is not None else "")
     table = fit_linear(sub)
     w = (1.0 / sub.groupby("cell").err.transform("size")).to_numpy()
     h, e = sub.h.to_numpy(), sub.err.to_numpy()
@@ -267,12 +272,12 @@ def figure_soh_above_80():
     ax.set_ylim(-12, 12)
     ax.set_xlabel("N(0, 1) quantile")
     ax.set_ylabel("Quantile of e / σ(Δe)")
-    ax.set_title("QQ plot, 4 estimators refitted on SoH > 80 %", fontsize=10)
+    ax.set_title(f"QQ plot, 4 estimators refitted on {cond}", fontsize=10)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, fontsize=8)
-    fig.suptitle(f"Errors of forecasts whose true SoH is above 80 % ({len(sub):,} of {len(r):,} pairs, "
+    fig.suptitle(f"Errors of forecasts with {cond} ({len(sub):,} of {len(r):,} pairs, "
                  f"{sub.cell.nunique()} cells), linear σ, no process model",
                  x=0.01, ha="left", fontsize=11, color=INK, y=1.03)
-    save(fig, "09_errors_histogram_qq_soh_above_80.png")
+    save(fig, fname)
     tails = []
     for lo, hi in [(0, 50), (50, 300), (300, 1000), (1000, 6000)]:
         m = (sub.h > lo) & (sub.h <= hi)
@@ -282,7 +287,7 @@ def figure_soh_above_80():
                               rms=np.sqrt((g_ ** 2).mean()), ratio=np.sqrt((g_ ** 2).mean()) / g_.abs().mean()))
     res = dict(pairs=int(len(sub)), cells=int(sub.cell.nunique()), beyond_4=beyond4,
                estimators=table.to_dict("records"), tails=tails)
-    (EXP / "sigma_linear_estimators_soh_above_80.json").write_text(json.dumps(res, indent=1, default=float))
+    (EXP / json_name).write_text(json.dumps(res, indent=1, default=float))
     pd.set_option("display.width", 200)
     print(table.round(5).to_string(index=False))
     print(pd.DataFrame(tails).round(2).to_string(index=False))
@@ -293,3 +298,5 @@ if __name__ == "__main__":
     main()
     figures()
     figure_soh_above_80()
+    figure_soh_above_80(200, "10_errors_histogram_qq_soh_above_80_efc_above_200.png",
+                        "sigma_linear_estimators_soh_above_80_efc_above_200.json")
