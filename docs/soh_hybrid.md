@@ -1,5 +1,8 @@
 # soh_hybrid: SoH forecaster (LightGBM + reference curves)
 
+The mathematics (formulas for every step, including EVT and its tests) are in
+[`soh_hybrid_maths.pdf`](soh_hybrid_maths.pdf) (source: `soh_hybrid_maths.tex`).
+
 Scores are **macro-cell MAE in SoH points** (lower is better), measured with a
 **5-fold cross-validation by cell** (each cell entirely in train or in test,
 folds stratified by domain) unless stated otherwise.
@@ -113,6 +116,7 @@ The reference-curve neighbours never include the cell itself during training.
 python -m src.soh_hybrid.train                # -> models/soh_hybrid
 python -m src.soh_hybrid.train --end-hint     # -> models/soh_hybrid_endhint
 python -m src.analysis.evt_analysis --residuals experiments/soh_hybrid/results/cv_residuals_sample.csv
+python -m src.analysis.evt_validation         # goodness of fit + out-of-sample backtest
 ```
 
 Validation with the official evaluator: put the held-out cells' rows in `DIR/test.parquet`

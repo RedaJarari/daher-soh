@@ -1,0 +1,355 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\med}{\operatorname{med}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\tx}[1]{\texttt{#1}}
+
+\title{The mathematics behind \tx{soh\_hybrid}\\[2pt]
+\large SoH forecasting with gradient boosting, reference curves and extreme value theory\\
+Daher Data Challenge 2026}
+\date{5 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We forecast the future State of Health (SoH) of lithium-ion cells from causal summaries of
+their history. The forecast is the SoH measured at the last check-up minus a loss predicted
+by a LightGBM model trained with an absolute-error objective and per-cell weights that match
+the macro-cell metric. Features combine check-up fade slopes, usage statistics, ageing drift
+and the degradation curves of the most similar training cells. Model choices are made by a
+5-fold cross-validation by cell with paired comparisons. Rare events (end of life, sudden
+fade, large forecast errors) are modelled with extreme value theory and validated out of
+sample.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Problem and metric}
+%======================================================================
+Each cell $c$ is a sequence of rows $i=1,\dots,n_c$ (one row $\approx 1$ equivalent full cycle,
+EFC) with feature vector $\bm{x}_{c,i}\in\mathbb{R}^{27}$, cumulative usage $e_{c,i}$ (EFC) and
+target $s_{c,i}$ (SoH in \%, PCHIP interpolation between check-ups). At an origin $o$ the model
+sees $\mathcal{H}_{c,o}=(\bm{x}_{c,1},\dots,\bm{x}_{c,o})$ and must return $\widehat{s}_{c,o,t}$
+for targets $t$. The evaluator uses origins $o\in\{0,8,16,\dots\}$ and targets
+$t\in\{o+8,o+16,\dots\}$ with $e_{c,t}>e_{c,o}$. The score is the macro-cell MAE
+\begin{equation}
+\mathrm{MAE}_{\text{macro}}=\frac{1}{N}\sum_{c=1}^{N}\frac{1}{|P_c|}\sum_{(o,t)\in P_c}
+\left|\widehat{s}_{c,o,t}-s_{c,t}\right| ,
+\label{eq:metric}
+\end{equation}
+so every cell weighs the same whatever its length.
+
+%======================================================================
+\section{Forecast structure: anchor and loss}
+%======================================================================
+Let $(E_k,S_k)_{k=1}^{K}$ be the distinct check-ups (EFC, SoH) visible in $\mathcal{H}_{c,o}$,
+read from the columns \tx{EFC\_last\_cu} and \tx{soh\_last\_cu}. The anchor is the last one,
+$(E_K,S_K)$; before any check-up we set $(E_K,S_K)=(0,100)$. The forecast is
+\begin{equation}
+\widehat{s}_{c,o,t}=\clip_{[0,105]}\Big(S_K-\widehat{\ell}\big(\bm{z}_{c,o,t}\big)\Big),
+\qquad
+\ell_{c,o,t}=S_K-s_{c,t},
+\label{eq:anchor}
+\end{equation}
+where $\ell$ is the loss between the last check-up and the target and $\bm{z}_{c,o,t}$ is the
+pair feature vector of Section~\ref{sec:features}. Predicting the loss instead of the level
+removes the large between-cell variation of $S_K$, which is known exactly.
+
+%======================================================================
+\section{Features}\label{sec:features}
+%======================================================================
+All features are functions of $\mathcal{H}_{c,o}$ only (causal); the target EFC $e_t$ enters
+only through the horizon features. Let $h=e_t-E_K$ and $h_o=e_t-e_o$.
+
+\subsection{Check-up history}
+Fade slopes over the last $j$ intervals, in SoH points per 100 EFC:
+\begin{equation}
+r_j=100\,\frac{S_{K-j}-S_K}{E_K-E_{K-j}},\quad j\in\{1,2,4\},\qquad
+r_{\text{all}}=100\,\frac{S_1-S_K}{E_K-E_1},
+\end{equation}
+the previous slope $r_{\text{prev}}=100\,(S_{K-2}-S_{K-1})/(E_{K-1}-E_{K-2})$ and the acceleration
+$a=r_1-r_{\text{prev}}$. Undefined values (too few check-ups) are left missing; the trees
+learn a default direction for them. Also: $K$, $S_1$, $S_1-S_K$, $e_o-E_K$, last and median
+spacing $E_k-E_{k-1}$, history length.
+
+\subsection{Linear extrapolation}
+\begin{equation}
+\lambda_j=\frac{r_j\,h}{100},\quad j\in\{1,2,\text{all}\}.
+\end{equation}
+
+\subsection{Usage, drift and stress}
+For a signal $u$ (duration, current RMS, voltage mean and spread, temperature, SoC, rest
+fraction) and a row window $W$, $\med_W(u)$ is the median over $W$, ignoring missing values.
+\begin{itemize}
+\item Recent usage: $\med_{R}(u)$, $R$ = last 24 rows.
+\item Ageing drift relative to early life and to the last check-up:
+\begin{equation}
+q_u=\frac{\med_R(u)}{\med_{\text{early}}(u)},\qquad
+g_u=\frac{\med_R(u)}{\med_{W_K}(u)},
+\end{equation}
+with early rows $4$ to $35$ and $W_K$ the $\pm 12$ rows around the row where check-up $K$
+appeared, for $u\in\{\text{duration},\ i_{\text{rms}},\ v_{\text{std}}\}$.
+Under constant power cycling, capacity fade shortens the cycle, so $q_{\text{duration}}$
+tracks the SoH between check-ups.
+\item Stress per cycle: cumulative high-SoC, hot, cold and high-C-rate hours divided by $e_o$;
+calendar days per EFC.
+\item Team physics features, at the origin: $(100-S_K)/E_K$, the linear forecast
+$S_K-\frac{100-S_K}{E_K}(e_o-E_K)$, the products
+$H_{\text{highSoC}}H_{\text{hot}}$ (SEI growth) and $H_{\text{cold}}H_{\text{highC}}$
+(lithium plating), $(H_{\text{hot}}+H_{\text{cold}})/(24\,\text{age})$, $e_o/\text{age}$;
+and $\med_R(\Delta T/i_{\text{rms}})$, $\med_R(Q_{\text{dis}}/Q_{\text{ch}})$.
+\end{itemize}
+
+\subsection{Reference curves (nearest training cells)}
+Each training cell $j$ has a usage signature $\bm{\zeta}_j\in\mathbb{R}^{10}$: medians over
+rows $4$--$200$ of temperature (mean, max), C-rate, SoC (mean, spread), voltage (mean,
+spread), duration, rest fraction, and nominal capacity $\widehat{C}=\med(Q_{\text{ch}}/\Delta e)$.
+The query cell's signature $\bm{\zeta}$ uses its own history. With $\sigma_m$ the standard
+deviation of component $m$ across training cells,
+\begin{equation}
+d_j=\Big(\frac{1}{|M_j|}\sum_{m\in M_j}\Big(\frac{\zeta_{jm}-\zeta_m}{\sigma_m}\Big)^2\Big)^{1/2},
+\end{equation}
+where $M_j$ are the components available for both. The 5 nearest cells $\mathcal{N}$ get
+weights $w_j\propto (d_j^2+0.05)^{-1}$, normalised to sum to one.
+
+Each neighbour's SoH curve $C_j(e)$ is its target interpolated linearly in EFC and extended
+beyond its last point $e_j^{\max}$ by its final slope $\beta_j=\min(0,\text{slope over its last
+}\max(20,n_j/7)\text{ rows})$:
+$C_j(e)=C_j(e_j^{\max})+\beta_j(e-e_j^{\max})$ for $e>e_j^{\max}$.
+The loss the neighbour shows over the same EFC span is $\Delta_j(t)=C_j(E_K)-C_j(e_t)$.
+How well the neighbour matches the observed check-ups is
+$\rho_j=\big(\frac1K\sum_k (C_j(E_k)-S_k)^2\big)^{1/2}$. The features are
+\begin{align}
+k_d&=\sum_{j\in\mathcal{N}} w_j\Delta_j(t), &
+k_t&=\sum_{j\in\mathcal{N}} \tilde w_j\Delta_j(t),\quad \tilde w_j\propto w_j\,e^{-(\rho_j/2)^2},\\
+k_1&=\Delta_{j^\star}(t),\ j^\star=\arg\min_j d_j, &
+k_s&=\sum_{j} w_j\,\kappa_j\Delta_j(t),\quad
+\kappa_j=\clip_{[0.5,2]}\frac{S_1-S_K+1}{C_j(E_1)-C_j(E_K)+1},\\
+k_{\text{abs}}&=\sum_j w_j\big(S_K-C_j(e_t)\big), &
+k_{\text{cover}}&=\sum_j w_j\,\mathbf{1}\{e_t\le e_j^{\max}\},
+\end{align}
+plus $d_{(1)}$, $d_{(3)}$, $\min_j\rho_j$ and $\sum_j w_j e_j^{\max}$.
+$k_s$ rescales the neighbours' fade to the speed the cell has shown so far.
+\emph{Leave-self-out:} when building training pairs for cell $c$, cell $c$ is removed from its
+own neighbour set, so the features have the same distribution as at inference; inside
+cross-validation the library only contains training-fold cells.
+
+\subsection{End-of-series hint (variant only)}
+The variant \tx{soh\_hybrid\_endhint} adds $e^{\text{end}}=\max_t e_t$ over the requested
+targets and $e^{\text{end}}-e_o$. Because the test series stop at end of test, a short series
+reveals a fast-ageing cell. This information would not exist in deployment.
+
+%======================================================================
+\section{Learning the loss}
+%======================================================================
+\subsection{Training pairs and weights}
+For every training cell, all evaluator pairs $(o,t)$ are generated (stride 8), then at most
+$m=1500$ pairs are drawn uniformly without replacement; cell $c$ keeps $n_c\le m$ pairs.
+Each pair gets the weight $w_{c}=N/n_c$, so that $\sum_{(o,t)} w_{c}=N$ for every cell and the
+empirical risk reproduces the macro average of~\eqref{eq:metric}:
+\begin{equation}
+\widehat{f}=\arg\min_{f}\ \sum_{c=1}^{N}\frac{1}{n_c}\sum_{(o,t)\in P'_c}
+\big|\ell_{c,o,t}-f(\bm{z}_{c,o,t})\big| .
+\label{eq:risk}
+\end{equation}
+
+\subsection{Gradient boosting with absolute loss}
+LightGBM builds $f_M(\bm z)=\sum_{m=1}^{M}\eta\,T_m(\bm z)$ with regression trees $T_m$. At step
+$m$ the pseudo-residuals of~\eqref{eq:risk} are $g_i=-\operatorname{sign}\big(\ell_i-f_{m-1}(\bm z_i)\big)$,
+a tree is grown on them leaf-wise (best-gain leaf first, at most $L$ leaves, at least
+$n_{\min}$ samples per leaf, histogram splits on 63 bins), and each leaf value is replaced by
+the weighted median of the residuals $\ell_i-f_{m-1}(\bm z_i)$ in that leaf, which is the exact
+minimiser of the absolute loss on the leaf. Row and feature subsampling (0.7 each) and an
+$\ell_2$ penalty on leaf values ($\lambda=1$) regularise the model. Final settings:
+$\eta=0.04$, $M=300$, $L=31$, $n_{\min}=10$. The submission averages three models trained with
+different seeds: $\widehat{\ell}=\frac13\sum_{s=1}^{3} f^{(s)}_M$.
+
+The absolute loss is chosen because~\eqref{eq:metric} is an absolute error: its minimiser is
+the conditional median, which is also robust to the heavy-tailed losses of Section~\ref{sec:evt}.
+
+%======================================================================
+\section{Validation and model selection}
+%======================================================================
+\subsection{Cross-validation by cell}
+Cells are randomly assigned to $F=5$ folds separately within each domain (stratification), so
+that every fold contains all domains. For fold $k$ the model is trained on cells
+$\{c:\phi(c)\ne k\}$ and evaluated with~\eqref{eq:metric} on $\{c:\phi(c)=k\}$; every cell is
+scored once by a model that never saw it.
+
+\subsection{Paired comparison}
+Two configurations $A$ and $B$ give per-cell errors $\mathrm{MAE}^A_c$ and $\mathrm{MAE}^B_c$ on
+the same folds. Their difference is judged on $D_c=\mathrm{MAE}^A_c-\mathrm{MAE}^B_c$:
+\begin{equation}
+\bar D=\frac1N\sum_c D_c,\qquad
+\operatorname{se}(\bar D)=\frac{\operatorname{sd}(D_c)}{\sqrt N}.
+\end{equation}
+Pairing removes the between-cell variance, which is much larger than the effect of a
+setting. A change is retained when $\bar D<0$ by about two standard errors.
+
+\subsection{Backward elimination over feature groups}
+Backward group elimination ($\epsilon=0.005$):
+\begin{enumerate}
+\item $\mathcal{A}\gets$ all 14 groups, $v\gets\mathrm{CV}(\mathcal{A})$.
+\item For every $g\in\mathcal{A}$ compute $\mathrm{CV}(\mathcal{A}\setminus\{g\})$; let $g^\star$ be the minimiser.
+\item If $\mathrm{CV}(\mathcal{A}\setminus\{g^\star\})\le v+\epsilon$: remove $g^\star$, update $v$, go to 2. Otherwise stop.
+\end{enumerate}
+Core features (anchor, EFC, horizon) are never removed. Because the same folds select and
+score, the selected score is optimistically biased; it was re-measured with new model
+seeds.
+
+\subsection{Grid search}
+For a grid $\Theta=\{15,31,63\}\times\{5,10,20,40\}$ (leaves $\times$ minimum leaf size), every
+$\theta\in\Theta$ is scored by the 5-fold CV averaged over 3 seeds
+($12\times5\times3=180$ fits), and the selected configuration is
+$\theta^\star=\arg\min_\theta \mathrm{CV}(\theta)$, accepted over the current one only if the
+paired difference is significant; the final model is refitted on all cells.
+
+%======================================================================
+\section{Rare events: extreme value theory}\label{sec:evt}
+%======================================================================
+\subsection{End of life: Weibull law for minima}
+\begin{theorem}[Fisher--Tippett--Gnedenko, minima]
+If $Y_1,\dots,Y_n$ are i.i.d.\ and $(\min_i Y_i-b_n)/a_n$ converges in law to a
+non-degenerate limit, the limit is a (reversed) Weibull, Gumbel or Fr\'echet law. For
+variables bounded below by $0$ the limit is Weibull.
+\end{theorem}
+A cell's life ends when its weakest component fails (weakest link), which motivates a Weibull
+life $T$ with $\Prob(T\le t)=1-\exp\{-(t/\lambda)^k\}$. Here $T_c=\min\{e_{c,i}:s_{c,i}\le 80\}$;
+cells that never reach 80\,\% are right-censored at $e_c^{\max}$ ($\delta_c=0$). The censored
+log-likelihood is
+\begin{equation}
+\log L(k,\lambda)=\sum_{c}\delta_c\Big[\log\tfrac{k}{\lambda}+(k-1)\log\tfrac{T_c}{\lambda}\Big]
+-\sum_c\Big(\tfrac{T_c}{\lambda}\Big)^k ,
+\end{equation}
+maximised numerically over $(\log k,\log\lambda)$. Lives and probabilities follow:
+\begin{equation}
+B_p=\lambda\big(-\log(1-p)\big)^{1/k},\qquad \Prob(T\le t)=1-e^{-(t/\lambda)^k}.
+\end{equation}
+The fit is compared with a censored log-normal by $\mathrm{AIC}=2\cdot\mathrm{NLL}+2\cdot 2$.
+$k>1$ means an increasing hazard (wear-out).
+
+\subsection{Peaks over threshold}
+\begin{theorem}[Pickands--Balkema--de Haan]
+For a wide class of distributions $F$, the excess $Y=X-u\mid X>u$ converges, as $u$ tends to
+the end of the support, to a Generalised Pareto Distribution
+\begin{equation}
+G_{\xi,\sigma}(y)=1-\Big(1+\frac{\xi y}{\sigma}\Big)^{-1/\xi},\quad y>0,\ 1+\xi y/\sigma>0,
+\end{equation}
+($G_{0,\sigma}(y)=1-e^{-y/\sigma}$). $\xi>0$ is a heavy (power-law) tail.
+\end{theorem}
+With $u$ the empirical $90\%$ quantile, $\zeta_u=\Prob(X>u)$ estimated by the exceedance share,
+and $(\xi,\sigma)$ the maximum-likelihood estimates on the excesses:
+\begin{equation}
+\Prob(X>x)\approx\zeta_u\Big(1+\xi\,\frac{x-u}{\sigma}\Big)^{-1/\xi},\quad x>u,
+\qquad
+x_m=u+\frac{\sigma}{\xi}\big((m\zeta_u)^{\xi}-1\big),
+\end{equation}
+where $x_m$ is the level exceeded on average once in $m$ observations (return level).
+
+\paragraph{Variables.}
+\begin{enumerate}
+\item Fade rate between consecutive check-ups,
+$R_k=100\,(S_{k-1}-S_k)/(E_k-E_{k-1})$ (points per 100 EFC), excluding the first interval
+(formation fade) and intervals shorter than 10 EFC.
+\item Acceleration relative to the cell's own past, $A_k=R_k/\med(R_2,\dots,R_{k-1})$,
+defined when at least two previous intervals exist (knee events).
+\item The forecaster's optimistic error $U=\widehat{s}_{c,o,t}-s_{c,t}$ from cross-validation
+(the model never saw cell $c$), using 400 pairs per cell so that every cell weighs the same.
+\end{enumerate}
+
+\subsection{Uncertainty: bootstrap over cells}
+Observations of one cell are dependent, so the resampling unit is the cell. For
+$b=1,\dots,B$ ($B=500$), draw $N$ cells with replacement, pool their observations, refit, and
+compute the statistic $\widehat\theta^{(b)}$. The $90\%$ interval is
+$[\widehat\theta_{(0.05)},\widehat\theta_{(0.95)}]$ of the bootstrap distribution.
+
+\subsection{Testing the EVT models}
+\paragraph{Threshold stability.} For a GPD, the shape is invariant to the threshold and the
+mean excess is linear in $u$: $\E[X-u\mid X>u]=(\sigma_{u_0}+\xi(u-u_0))/(1-\xi)$. We refit
+$\xi$ for $u$ from the 80th to the 97th percentile.
+
+\paragraph{Goodness of fit.} With $F$ the fitted law and $z_{(1)}\le\dots\le z_{(n)}$ the
+sorted excesses, Anderson--Darling and Kolmogorov--Smirnov statistics are
+\begin{equation}
+A^2=-n-\frac1n\sum_{i=1}^{n}(2i-1)\big[\log F(z_{(i)})+\log\big(1-F(z_{(n+1-i)})\big)\big],
+\qquad
+D=\sup_z\big|\widehat F_n(z)-F(z)\big| .
+\end{equation}
+Because the parameters are estimated, classical tables do not apply: the $p$-value is
+obtained by parametric bootstrap ($200$ samples drawn from the fitted law, each refitted, $p$ =
+share of bootstrap statistics $\ge$ the observed one). For the censored Weibull, $D$ compares
+the fit with the Kaplan--Meier estimator
+$\widehat S(t)=\prod_{t_i\le t}\big(1-d_i/n_i\big)$ ($d_i$ failures, $n_i$ cells at risk), and
+bootstrap samples are censored at each cell's own series end.
+
+\paragraph{Out-of-sample backtest.} With the same cell folds $\phi$, the EVT model is fitted on
+four folds and predicts $p_L=\Prob(X>L)$ for fixed levels $L$; on the held-out cells we count
+$x$ exceedances out of $n$ observations. Kupiec's proportion-of-failures test:
+\begin{equation}
+\mathrm{LR}=-2\Big[(n-x)\log(1-p_L)+x\log p_L-(n-x)\log\big(1-\tfrac{x}{n}\big)-x\log\tfrac{x}{n}\Big]
+\ \xrightarrow{d}\ \chi^2_1 .
+\end{equation}
+Kupiec assumes independent events; since exceedances cluster within cells, the main
+criterion is whether $p_L$ lies in the cell-bootstrap $90\%$ interval of the observed
+frequency $x/n$. The same backtest is run for a normal model as a reference.
+
+%======================================================================
+\section{Main numerical results}
+%======================================================================
+\begin{center}
+\begin{tabular}{lc}
+\toprule
+Model (5-fold CV by cell) & Macro MAE (pts)\\
+\midrule
+Provided mean-rate baseline & 26.49\\
+Hold last check-up & 11.07\\
+Provided GRU, retrained & 4.70\\
+\tx{soh\_hybrid}, first version & 2.81\\
++ tuning, 3 seeds & 2.69\\
++ feature-group selection & 2.64\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+EVT quantity & Estimate & 90\% interval & Backtest\\
+\midrule
+Weibull shape $k$ & 1.16 & [1.07, 1.29] & KS $p=0.83$\\
+$B_{10}$ life (EFC) & 104 & [82, 135] & 12.2\% observed vs 10\%\\
+$\xi$ fade rate & +0.47 & [+0.30, +0.68] & all levels inside interval\\
+$\xi$ acceleration & +0.35 & [+0.18, +0.58] & all levels inside interval\\
+$\xi$ optimistic error & +0.14 & [$-$0.03, +0.27] & inside interval; 15--20\% low at 20 pts\\
+1-in-100 optimistic error & 19.0 pts & & round up to $\approx 22$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A normal model fitted to the same data predicts essentially zero probability for every level
+above 20 points or 20 points per 100 EFC, where the observed frequencies are between 0.3\% and
+2\%.
+
+\section*{Limits}
+\begin{itemize}
+\item The end-of-life and fade-rate tails pool cells aged under very different conditions;
+they describe a random cell of this campaign, not a cell under given usage. The model-error
+tail is largely conditional on usage because the forecaster accounts for it.
+\item Exceedances are not declustered; the cell bootstrap corrects the intervals, not the
+point estimates.
+\item End of life is the 80\,\% convention on laboratory cells, read on the interpolated target.
+\end{itemize}
+
+\end{document}
