@@ -223,7 +223,7 @@ def figures():
 
 
 def figure_soh_above_80(min_efc=None, fname="09_errors_histogram_qq_soh_above_80.png",
-                        json_name="sigma_linear_estimators_soh_above_80.json"):
+                        json_name="sigma_linear_estimators_soh_above_80.json", max_soh=None):
     """Figure 09 (10): histogram + QQ of the standardised errors (linear sigma, no process model),
     only for targets whose true SoH is above 80 % (and, if min_efc is given, target EFC > min_efc)."""
     from scipy import stats
@@ -233,8 +233,11 @@ def figure_soh_above_80(min_efc=None, fname="09_errors_histogram_qq_soh_above_80
     keep = r.soh_target > 80
     if min_efc is not None:
         keep &= r.efc_target > min_efc
+    if max_soh is not None:
+        keep &= r.soh_target < max_soh
     sub = r[keep].reset_index(drop=True)
-    cond = "true SoH > 80 %" + (f" and target EFC > {min_efc}" if min_efc is not None else "")
+    cond = ("80 % < true SoH < " + f"{max_soh:g} %" if max_soh is not None else "true SoH > 80 %") + \
+        (f" and target EFC > {min_efc}" if min_efc is not None else "")
     table = fit_linear(sub)
     w = (1.0 / sub.groupby("cell").err.transform("size")).to_numpy()
     h, e = sub.h.to_numpy(), sub.err.to_numpy()
@@ -300,3 +303,5 @@ if __name__ == "__main__":
     figure_soh_above_80()
     figure_soh_above_80(200, "10_errors_histogram_qq_soh_above_80_efc_above_200.png",
                         "sigma_linear_estimators_soh_above_80_efc_above_200.json")
+    figure_soh_above_80(None, "11_errors_histogram_qq_soh_80_95.png", "sigma_linear_estimators_soh_80_95.json",
+                        max_soh=95)
