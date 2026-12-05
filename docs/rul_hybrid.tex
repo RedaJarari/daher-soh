@@ -227,6 +227,18 @@ $a=1.7$ to $2.9$, $b\approx0$, 2.1\,\% of standardised errors beyond $\pm4$, hea
 Closest to end of life, $80\,\%<\mathrm{SoH}<85\,\%$ (Figure~\ref{fig:hist8085}, 546{,}531 pairs): $a=1.8$ to
 $2.9$, $b\approx0$, 2.3\,\% beyond $\pm4$. The positive tail is shorter (up to about $+8$ instead of $+11$).
 
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{14_errors_histogram_qq_soh_80_81.png}
+\caption{Targets with $80\,\%<$ true SoH $<81\,\%$ (138{,}367 pairs, 118 cells): the forecasts that decide the
+end-of-life crossing.}
+\label{fig:hist8081}
+\end{figure}
+In the narrow band $80\,\%<\mathrm{SoH}<81\,\%$ (Figure~\ref{fig:hist8081}, 138{,}367 pairs, 118 cells) the
+errors are the closest to Gaussian of all subsets: the left (optimistic) side follows the line down to
+about $-3$, 1.3\,\% of standardised errors lie beyond $\pm4$, and the positive tail stops near $+6$.
+$\sigma\approx2.4$ points with a slight growth ($b\approx0.0003$). This band matters most for the RUL: the
+survival formula evaluates the error law exactly where the true SoH is close to 80\,\%.
+
 \paragraph{What the plots show.} Figures~\ref{fig:hist} and~\ref{fig:hist_h} confirm the diagnosis: the
 model $e\sim\mathcal N(0,(a+b\Delta e)^2)$ describes the bulk of the errors (QQ curves on the line between
 $-1.5$ and $+1.5$) but not the tails, which are much heavier and asymmetric (larger optimistic errors).
