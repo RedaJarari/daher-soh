@@ -37,6 +37,13 @@ The repo root is the submission: `submission.py` (imports our code from `src/`) 
 the only dependency file. Keep it lean: wheels must exist for Python 3.14.
 At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.
 
+## Official submission folder
+
+`submissions/soh_hybrid/` is the self-contained submission (official format: `submission.py`,
+`requirements.txt`, weights, modules, `NOTE_SOUMISSION.md`). Rebuild it with
+`python -m src.soh_hybrid.train && python -m src.soh_hybrid.package`. Tested end to end with
+`evaluate_submissions.py` under Python 3.14: 2.467 MAE on 27 held-out cells.
+
 ## Model: soh_hybrid (LightGBM + reference curves)
 
 Root `submission.py` serves `models/soh_hybrid` (set `VARIANT` to switch). CV macro MAE
