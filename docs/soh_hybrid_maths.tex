@@ -250,6 +250,8 @@ maximised numerically over $(\log k,\log\lambda)$. Lives and probabilities follo
 \begin{equation}
 B_p=\lambda\big(-\log(1-p)\big)^{1/k},\qquad \Prob(T\le t)=1-e^{-(t/\lambda)^k}.
 \end{equation}
+$B_p$ is the life by which a fraction $p$ of cells have reached end of life (the
+$p$-quantile of $T$); derivations are in Appendix~\ref{app:weibull}.
 The fit is compared with a censored log-normal by $\mathrm{AIC}=2\cdot\mathrm{NLL}+2\cdot 2$.
 $k>1$ means an increasing hazard (wear-out).
 
@@ -364,5 +366,86 @@ tail is largely conditional on usage because the forecaster accounts for it.
 point estimates.
 \item End of life is the 80\,\% convention on laboratory cells, read on the interpolated target.
 \end{itemize}
+
+\appendix
+\section{Censored Weibull: derivations}\label{app:weibull}
+\subsection{Likelihood}
+For $T\sim\mathrm{Weibull}(k,\lambda)$, with $k,\lambda>0$:
+\begin{equation}
+F(t)=1-e^{-(t/\lambda)^k},\qquad S(t)=1-F(t)=e^{-(t/\lambda)^k},\qquad
+f(t)=F'(t)=\frac{k}{\lambda}\Big(\frac{t}{\lambda}\Big)^{k-1}e^{-(t/\lambda)^k}.
+\end{equation}
+A cell that reached end of life at $T_c$ ($\delta_c=1$) contributes the density $f(T_c)$; a
+censored cell ($\delta_c=0$) only tells us $T>T_c$ and contributes $S(T_c)$:
+\begin{equation}
+L(k,\lambda)=\prod_c f(T_c)^{\delta_c}\,S(T_c)^{1-\delta_c}.
+\end{equation}
+Taking logs, the $-(T_c/\lambda)^k$ term appears in both $\log f$ and $\log S$, so it is summed
+over all cells:
+\begin{equation}
+\log L=\sum_c\delta_c\Big[\log\frac{k}{\lambda}+(k-1)\log\frac{T_c}{\lambda}\Big]
+-\sum_c\Big(\frac{T_c}{\lambda}\Big)^k .
+\end{equation}
+
+\subsection{Why $\log k$ and $\log\lambda$}
+Both parameters must be positive. With $\alpha=\log k$ and $\beta=\log\lambda$ the problem is
+unconstrained on $\mathbb{R}^2$, any optimiser can be used (the code uses Nelder--Mead), and
+the maximum is unchanged because the map is a bijection (invariance of the MLE). Write
+\begin{equation}
+D=\sum_c\delta_c,\qquad \ell_c=\log T_c-\beta,\qquad z_c=\Big(\frac{T_c}{\lambda}\Big)^{k}=e^{k\ell_c},
+\end{equation}
+so that $\log L=\sum_c\delta_c\big[\alpha-\beta+(k-1)\ell_c\big]-\sum_c z_c$ with $k=e^\alpha$.
+
+\subsection{Gradient}
+Using $\partial k/\partial\alpha=k$, $\partial\ell_c/\partial\beta=-1$,
+$\partial z_c/\partial\alpha=z_c\,k\ell_c$ and $\partial z_c/\partial\beta=-k z_c$:
+\begin{align}
+\frac{\partial\log L}{\partial\alpha}&=\sum_c\delta_c\,(1+k\ell_c)-k\sum_c z_c\ell_c
+= D+k\sum_c\delta_c\ell_c-k\sum_c z_c\ell_c,\\
+\frac{\partial\log L}{\partial\beta}&=\sum_c\delta_c\,\big(-1-(k-1)\big)+k\sum_c z_c
+= k\Big(\sum_c z_c-D\Big).
+\end{align}
+
+\subsection{Solving the score equations}
+$\partial\log L/\partial\beta=0$ gives $\sum_c (T_c/\lambda)^k=D$, hence the scale in closed form
+\begin{equation}
+\widehat\lambda(k)=\Big(\frac{1}{D}\sum_c T_c^{\,k}\Big)^{1/k},
+\end{equation}
+where the sum runs over \emph{all} cells, censored included. With $\sum_c z_c=D$,
+$\sum_c z_c\ell_c=\sum_c z_c\log T_c-D\beta$ and $\sum_c\delta_c\ell_c=\sum_c\delta_c\log T_c-D\beta$;
+the $\beta$ terms cancel in $\partial\log L/\partial\alpha=0$, and with
+$z_c=D\,T_c^k/\sum_j T_j^k$ we get the profile equation in $k$ alone:
+\begin{equation}
+g(k)=\frac{\sum_c T_c^{\,k}\log T_c}{\sum_c T_c^{\,k}}-\frac1k-\frac1D\sum_c\delta_c\log T_c=0 .
+\end{equation}
+The first term is increasing in $k$ (it is the mean of $\log T$ under weights $\propto T^k$)
+and $-1/k$ is increasing too, so $g$ has a unique root: one-dimensional Newton or bisection
+gives $\widehat k$, then $\widehat\lambda=\widehat\lambda(\widehat k)$.
+
+\subsection{Hessian and standard errors}
+\begin{align}
+\frac{\partial^2\log L}{\partial\beta^2}&=-k^2\sum_c z_c,\qquad
+\frac{\partial^2\log L}{\partial\alpha\,\partial\beta}=k\Big(\sum_c z_c-D\Big)+k^2\sum_c z_c\ell_c,\\
+\frac{\partial^2\log L}{\partial\alpha^2}&=k\sum_c\delta_c\ell_c-k\sum_c z_c\ell_c-k^2\sum_c z_c\ell_c^2 .
+\end{align}
+At the maximum, $\widehat{\operatorname{Cov}}(\widehat\alpha,\widehat\beta)\approx\big[-\nabla^2\log L\big]^{-1}$
+(observed information), which gives Wald intervals for $\log k$ and $\log\lambda$. We report
+cell-bootstrap intervals instead, which do not rely on the asymptotic normal approximation.
+
+\subsection{The life $B_p$}
+$B_p$ is the $p$-quantile of the life: the EFC by which a fraction $p$ of cells have reached
+end of life (bearing-life notation: $B_{10}$ = 10\,\% failed). Solving $F(B_p)=p$:
+\begin{equation}
+1-e^{-(B_p/\lambda)^k}=p\iff\Big(\frac{B_p}{\lambda}\Big)^k=-\log(1-p)\iff
+B_p=\lambda\big(-\log(1-p)\big)^{1/k},
+\end{equation}
+or on the log scale $\log B_p=\beta+e^{-\alpha}\log\!\big(-\log(1-p)\big)$, which is the
+quantity whose delta-method variance follows from the covariance above.
+With $\widehat k=1.16$ and $\widehat\lambda=721$ EFC:
+\begin{align}
+B_{10}&=721\,(-\log 0.9)^{1/1.16}=721\times0.10536^{0.862}\approx 104\ \text{EFC},\\
+B_{1}&=721\,(-\log 0.99)^{1/1.16}=721\times0.01005^{0.862}\approx 14\ \text{EFC},\\
+\Prob(T\le 100)&=1-\exp\{-(100/721)^{1.16}\}=1-e^{-0.101}\approx 9.6\,\%.
+\end{align}
 
 \end{document}
