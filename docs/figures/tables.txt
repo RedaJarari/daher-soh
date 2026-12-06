@@ -1,0 +1,38 @@
+# Oral tables (from chronos2, gru_abs, gru_clip, gru_delta, gru_mono, gru_pinn, gru_simple, lgbm_knn, lgbm_knn_abs, lgbm_knn_clip, mean_rate, xlstm_delta, xlstm_pinn)
+
+## 1. Physics: lgbm_knn_clip MAE by temperature setpoint (b346)
+ setpoint_C  cells  cv_MAE  lodo_MAE
+          0     27    3.84      6.67
+         10     33    3.62      6.13
+         25     30    3.69      5.82
+         40     25    2.92      4.81
+
+## 2a. Metrics for an aircraft (false healthy = truth < 80 %, prediction >= 80 %: the dangerous error)
+        model  cv_MAE  cv_bias  cv_false_healthy_%  cv_false_alarm_%  lodo_MAE  lodo_bias  lodo_false_healthy_%  lodo_false_alarm_%
+     lgbm_knn    3.67     0.75               18.60             20.12      5.90      -0.30                 19.04               36.09
+lgbm_knn_clip    3.68     0.73               18.51             20.25      5.92      -0.34                 18.90               36.21
+ lgbm_knn_abs    4.08     0.82               20.75             24.10      6.83       2.14                 29.43               38.37
+   gru_simple    4.98     1.03               25.30             26.89      6.06       2.84                 46.27               20.16
+    gru_delta    5.28    -1.35               18.34             11.01      7.71       2.48                 45.80               12.87
+   xlstm_pinn    5.28    -1.15               21.52              9.88     10.65      -1.88                 36.61               20.95
+     gru_clip    5.33    -1.39               18.41             11.17      7.71       2.03                 44.28               13.41
+  xlstm_delta    5.54    -1.12               21.48             10.43     10.28       0.16                 43.15               17.44
+     gru_pinn    5.60    -1.73               19.20              9.65      8.19       2.70                 44.92               13.21
+     gru_mono    5.94    -1.64               20.54             12.67     19.47     -11.12                 30.80               26.44
+      gru_abs    6.01    -1.69               21.38             11.39     11.94       4.31                 54.37               15.19
+     chronos2   10.58    10.46               71.55              0.93     10.58      10.46                 71.55                0.93
+    mean_rate   26.37   -22.16               14.36             53.35     15.34      -9.19                 20.89               38.52
+
+## 2b. Safe SoH = prediction - q90(horizon); coverage = % of pairs where the truth is above it (target 90 %)
+    horizon_EFC  q90_margin_pts  coverage_cv_%  coverage_lodo_%
+(-0.001, 100.0]            3.24          90.33            83.91
+ (100.0, 400.0]            9.81          90.21            84.61
+(400.0, 1600.0]           13.69          90.26            89.80
+  (1600.0, inf]           12.48          90.00            88.76
+
+example figure: cell_4e813cf9c0f59cf3, origin 1048, MAE 0.12 (best of 3993 origins crossing 80 %)
+## 3. Bench vs aircraft (profile = HYPOTHESIS, to confirm with Daher): {"t_mean": 15.0, "crate": 1.5, "soc_mean": 0.6, "soc_std": 0.25, "rest_fraction": 0.3, "days_per_efc": 0.5}
+min distance cell -> aircraft = 2.68 std units; Spearman(distance, cv error) = -0.48 (negative: closer = worse)
+                             cells  cv_MAE  lodo_MAE
+15 nearest to the aircraft profile    5.27      8.83
+                         all cells    3.68      5.92

@@ -13,14 +13,23 @@ Conventions: slopes r1, r2, ... are SoH points lost per 100 EFC (positive = fadi
 and the *_to_target columns are SoH points or stress accumulated between the last check-up (CU)
 and the target. Anchored target for a model: loss = S_K - SoH(target).
 
-Not ported yet: the reference-curve (KNN) features. They need a library of training curves, so
-they belong to a model's fit/save/load rather than to a function of the history.
+The reference-curve (KNN) features need a library of training curves, so they live in
+reference.py and are built in a model's fit (see src/models/lgbm_knn.py).
+
+Standalone on purpose (numpy + pandas only): models copy this file into their submission folder.
 """
 import numpy as np
 import pandas as pd
 
-from src.protocol import FEATURES, STRIDE
-
+# Input columns in schema.json order (the frozen contract of the challenge).
+FEATURES = [
+    "EFC", "age_days", "v_mean", "v_std", "i_mean", "i_std", "i_rms", "t_mean", "t_min",
+    "t_max", "t_delta", "soc_mean", "soc_std", "soc_delta", "rest_fraction", "charge_Ah",
+    "discharge_Ah", "max_rest_hours", "duration_hours", "delta_EFC",
+    "high_soc_hours_cumulative", "hot_hours_cumulative", "cold_hours_cumulative",
+    "high_c_rate_hours_cumulative", "has_cu", "soh_last_cu", "EFC_last_cu",
+]
+STRIDE = 8      # official default stride of origins and targets
 I = {name: k for k, name in enumerate(FEATURES)}
 NAN = float("nan")
 EPS = 1e-5
@@ -259,3 +268,12 @@ def build_pairs(df, stride=STRIDE, cap=1500, seed=0):
                                   "y_true": soh[idx[keep, 1]], "weight": 1.0 / len(keep)}))
     return pd.concat([pd.concat(meta, ignore_index=True),
                       pd.DataFrame(np.vstack(blocks), columns=ORIGIN + PAIR)], axis=1)
+
+
+def monotone(loss, t):
+    """Clip post-processing: loss since the CU >= 0 and non-decreasing in the target EFC, i.e. the predicted
+    SoH never exceeds S_K and never goes back up (running max over the targets sorted by EFC)."""
+    order = np.argsort(t, kind="stable")
+    out = np.empty_like(loss)
+    out[order] = np.maximum.accumulate(np.maximum(loss[order], 0.0))
+    return out

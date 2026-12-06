@@ -16,7 +16,8 @@ Daher Data Challenge, 4–6 Dec 2026.
 
 | Path | Content |
 |---|---|
-| `evaluate_*.py`, `schema.json`, `submissions/`, `DOCUMENTATION_ETUDIANTS_v2.md` | Starter kit, **never modified** (its `train_*.py` scripts were removed: same logic in `src/models/`) |
+| `evaluate_*.py`, `schema.json`, `submissions/{mean_rate,gru_simple}/`, `DOCUMENTATION_ETUDIANTS_v2.md` | Starter kit, **never modified** (its `train_*.py` scripts were removed: same logic in `src/models/`) |
+| `submissions/<model>/` | Our submission folders, written by the model's `save()` |
 | `src/` | All our code: features, evaluation, models, scripts |
 | `docs/` | Challenge documents and our notes |
 | `splits.json` | Frozen validation splits + `train.parquet` fingerprint |
@@ -41,14 +42,24 @@ A model is `src/models/<name>.py` exposing `class Model` with 4 methods:
 `fit(train_df) -> self`, `predict(history_df, target_efc) -> array of SoH %`, `save(folder)`, `load(folder)` (classmethod).
 Models never read the data or the splits themselves: the bench does. It scores the model after
 `save` -> `load` (like the official worker), so `load` must restore everything `predict` needs.
+To be submittable, `save(folder)` must write a self-contained folder (see `src/models/lgbm_knn.py`).
 
 ```bash
-python -m src.bench run <name>          # cv + lodo -> results/<name>__<date>__<commit>.json
+python -m src.bench run <name>          # cv + lodo -> results/<name>__<date>__<commit>.json (--jobs N, default 4)
 python -m src.bench leaderboard         # latest clean run of each model, ranked by cv MAE
 python -m src.bench compare <a> <b>     # bootstrap over condition groups: is a really better than b?
 python -m src.bench sealed <name>       # official script on sealed cells, only before a submission
 python -m src.bench selftest            # checks our protocol == official script
 ```
+
+Several models in a row, with a progress bar (runs `bench run` for each, same results):
+
+```bash
+python -m src.run_all <name>...           # --jobs N, default 4
+```
+
+Figures and tables for the oral (physics by temperature, aircraft metrics, bench vs aircraft), from the results
+already computed: `python -m src.oral_figures` -> `docs/figures/`.
 
 - Runs on uncommitted code are marked **dirty** and hidden from the leaderboard: commit, then run.
   **Don't edit code while a bench is running.**
@@ -62,6 +73,14 @@ python -m src.bench selftest            # checks our protocol == official script
 
 ## Submission
 
-The repo root is the submission: `submission.py` (imports our code from `src/`) + `requirements.txt`,
-the only dependency file. Keep it lean: wheels must exist for Python 3.14.
+The organizers evaluate a **self-contained folder**: `submission.py` and `requirements.txt` at its root, plus
+every file the model uses (`DOCUMENTATION_ETUDIANTS_v2.md`, line 80). Ours are `submissions/<model>/`, written by
+the model's `save()`; for the final one, train on all cells:
+
+```bash
+python -m src.models.lgbm_knn_clip   # -> submissions/lgbm_knn_clip/ (code copy, weights, submission.py, requirements.txt)
+```
+
+The root `requirements.txt` is our development environment. Each submission folder has its own, inference only:
+keep it lean and pinned, wheels must exist for Python 3.14.
 At each slot, tag the commit (`sub-sat-20h`, `sub-sun-09h`, `final`) and put the tag in the email.

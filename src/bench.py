@@ -1,6 +1,6 @@
 """Evaluation harness: the only way results enter the leaderboard. Run from the repo root.
 
-  python -m src.bench run <model>       cv + lodo -> results/<model>__<date>__<commit>.json
+  python -m src.bench run <model>       cv + lodo -> results/<model>__<date>__<commit>.json (--jobs: folds in parallel)
   python -m src.bench leaderboard       latest clean run of each model, ranked by cv MAE (--all: every run)
   python -m src.bench compare <a> <b>   bootstrap over condition groups on cv
   python -m src.bench sealed <model>    final check with the OFFICIAL script on sealed cells (gated)
@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 from time import perf_counter
@@ -169,17 +170,30 @@ def cmd_run(args):
     if state["dirty"]:
         print("WARNING: uncommitted changes -> this run is marked dirty and hidden from the leaderboard.")
     domain = df.groupby("cell_id")["domain_id"].first()
-    pool = df[~df["cell_id"].isin(splits["sealed"])]       # sealed cells never reach a model
 
     result = {"model": args.model, **state, "date": datetime.now().isoformat(timespec="seconds"),
               "bench_version": BENCH_VERSION, "data_sha256": splits["data_sha256"],
               "eval_sha256": eval_fingerprint()}
+    # Every fold runs in its own fresh processes (fit, then predict), args.jobs at a time,
+    # the folds with the most validation cells first.
+    jobs = sorted(((p, f) for p in ["cv", "lodo"] for f in splits[p]), key=lambda j: -len(splits[j[0]][j[1]]))
+    start = perf_counter()
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(args.jobs) as executor:
+        def run_fold(job):
+            out = Path(tmp) / "__".join(job)
+            out.mkdir()
+            subprocess.run([sys.executable, "-m", "src.bench", "fold-worker", args.model, *job, str(out)],
+                           cwd=ROOT, check=True, env=ENV)
+            fit_s, predict_s = json.loads((out / "seconds.json").read_text(encoding="utf-8"))
+            return pd.read_parquet(out / "pairs.parquet"), fit_s, predict_s
+        done = dict(zip(jobs, executor.map(run_fold, jobs)))
+    print(f"{len(jobs)} folds in {perf_counter() - start:.0f}s ({args.jobs} at a time)")
+
     all_pairs = []
     for paradigm in ["cv", "lodo"]:
         pairs, fit_s, predict_s = [], 0.0, 0.0
         for fold, val_cells in splits[paradigm].items():
-            is_val = pool["cell_id"].isin(val_cells)
-            p, f, t = fit_and_evaluate(args.model, pool[~is_val], pool[is_val])
+            p, f, t = done[(paradigm, fold)]
             pairs.append(p.assign(fold=fold))
             fit_s, predict_s = fit_s + f, predict_s + t
             print(f"  {paradigm} {fold}: MAE {metrics.macro(p.assign(a=(p.y_pred - p.y_true).abs()), 'a'):.3f}"
@@ -202,6 +216,16 @@ def cmd_run(args):
         print("WARNING: code or commit changed during the run -> marked dirty.")
     write_json(RESULTS / f"{stem}.json", result)                         # published last, atomically
     print(f"-> results/{stem}.json")
+
+
+def cmd_fold_worker(args):
+    """Internal: one fold of `run` in a fresh process (fit here, predict in another fresh process)."""
+    df, splits = load_data()
+    pool = df[~df["cell_id"].isin(splits["sealed"])]       # sealed cells never reach a model
+    is_val = pool["cell_id"].isin(splits[args.paradigm][args.fold])
+    pairs, fit_s, predict_s = fit_and_evaluate(args.model, pool[~is_val], pool[is_val])
+    pairs.to_parquet(Path(args.folder) / "pairs.parquet")
+    (Path(args.folder) / "seconds.json").write_text(json.dumps([fit_s, predict_s]), encoding="utf-8")
 
 
 def cmd_predict_worker(args):
@@ -344,7 +368,9 @@ def cmd_selftest(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("run").add_argument("model")
+    p = sub.add_parser("run")
+    p.add_argument("model")
+    p.add_argument("--jobs", type=int, default=4, help="folds run in parallel (default 4)")
     sub.add_parser("leaderboard").add_argument("--all", action="store_true")
     p = sub.add_parser("compare")
     p.add_argument("a")
@@ -353,12 +379,16 @@ def main():
     p.add_argument("model")
     p.add_argument("--force", action="store_true")
     sub.add_parser("selftest")
+    p = sub.add_parser("fold-worker")      # internal, used by `run`
+    for name in ["model", "paradigm", "fold", "folder"]:
+        p.add_argument(name)
     p = sub.add_parser("predict-worker")   # internal, used by `run`
     p.add_argument("model")
     p.add_argument("folder")
     args = parser.parse_args()
     {"run": cmd_run, "leaderboard": cmd_leaderboard, "compare": cmd_compare, "sealed": cmd_sealed,
-     "selftest": cmd_selftest, "predict-worker": cmd_predict_worker}[args.command](args)
+     "selftest": cmd_selftest, "fold-worker": cmd_fold_worker,
+     "predict-worker": cmd_predict_worker}[args.command](args)
 
 
 if __name__ == "__main__":
